@@ -97,6 +97,34 @@ Feedback, and any email you give, is kept and never shown on the site. Kind word
 shown without your email; once published, they can't be withdrawn.
 ```
 
+### Preview before sending (owner's request, 24 Nov 2026)
+
+"Send" does not save. It shows a preview of exactly what will be stored, and nothing is saved until the visitor
+presses "Confirm and send". "Change it" returns to the form with everything still filled in.
+
+```
+Check before sending
+Kind: Kind words          Page: -          Who you are: First-time voter          Email: (none)
+Your message:
+  "I finally understood Prop 3 before talking about it with my parents."
+
+How it would appear on ThinkBallot if we publish it:
+  ┃ I finally understood Prop 3 before talking about it with my parents.
+  ┃ — First-time voter, San Jose · November 2026
+
+Once published, it can't be withdrawn.
+[ Change it ]   [ Confirm and send ]
+```
+
+- The published-look block appears only for kind words with both boxes ticked; it uses the same template code as
+  the About page, so the preview and the real thing can't differ. Other kinds show only the summary.
+- No server-side draft: the preview page carries the fields in hidden inputs, and "Confirm and send" validates
+  everything again from scratch (CSRF, trap, lengths, lists, consent rules, rate limits), so an edited hidden
+  field is treated like any other input. Rate limits count only confirmed sends.
+- Validation errors are shown on the form, before the preview, so a preview is always sendable.
+- The preview page is `noindex` and not cached (`Cache-Control: no-store`), since it can hold an email address.
+- Analytics: "preview shown" and "confirmed" events with the kind only.
+
 "Who are you?" list: Rather not say (default), First-time voter, Voter, Student, Parent, Teacher, Journalist,
 Other. In a published credit, "Rather not say" and "Other" are shown as "Voter" (my call: every credit has a
 role). With no city the credit is "— First-time voter · November 2026".
@@ -179,7 +207,7 @@ say so; a request that arrives anyway is not acted on unless the owner decides t
 
 ## Tests (at least)
 
-Form: CSRF, trap field, every length limit, unknown kind or role, page outside the site, city characters, consent
+Preview: nothing saved until confirm, confirm re-validates tampered hidden fields, "Change it" keeps every field, published-look block only with consent. Form: CSRF, trap field, every length limit, unknown kind or role, page outside the site, city characters, consent
 without email or without 13+, rate limits per network and site-wide, failed save keeps text. Helped: counts by
 day and language, no per-visitor row. Retention: feedback rows and emails are never deleted automatically; `/report` keeps its 60 days. About page: shows
 only approved ones, escapes HTML, credit format in all three languages, survives a missing file. Script:
