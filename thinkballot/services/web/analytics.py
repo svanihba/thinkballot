@@ -46,7 +46,7 @@ CLIENT_EVENTS = {
     "error": {"message": (str, 200), "source": (str, 120), "line": (int, 10_000_000)},
 }
 
-# Controls whose answer is private: the browser's label and value for them are never kept.
+# Controls whose answer is private: only the control's name and kind are kept, never its label, value or ticked state.
 PRIVATE_CONTROLS = frozenset({"feedback-helped", "feedback-consent", "feedback-over13", "feedback-role"})
 
 
@@ -187,8 +187,7 @@ def clean_client_event(raw):
         if value is not None:
             clean[name] = value
     if raw["type"] in ("click", "select") and clean.get("name") in PRIVATE_CONTROLS:
-        clean.pop("label", None)
-        clean.pop("value", None)
+        clean = {k: v for k, v in clean.items() if k in ("name", "kind")}  # allowlist: nothing else about them is kept
     ts = raw.get("ts")
     return {"type": raw["type"], "props": clean,
             "client_ts": ts if isinstance(ts, int) and not isinstance(ts, bool) and 0 <= ts < 2 ** 53 else None}

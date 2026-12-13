@@ -637,15 +637,16 @@ def test_nav_links_have_stable_names(tracked):
 def test_private_feedback_controls_lose_label_and_value(tracked, name):
     s = requests.Session()
     token = page_token(s.get(tracked + "/prop/prop-a").text)
-    evs = [{"type": "click", "props": {"name": name, "kind": "button", "label": "Yes"}},
-           {"type": "click", "props": {"name": name, "kind": "button", "label": "Sí", "value": "yes"}},
+    evs = [{"type": "click", "props": {"name": name, "kind": "button", "label": "Yes", "on": True}},
+           {"type": "click", "props": {"name": name, "kind": "checkbox", "label": "Sí", "value": "yes", "on": True,
+                                       "rank": 3, "href": "/x"}},
            {"type": "select", "props": {"name": name, "value": "first_time", "label": "First-time voter"}}]
     assert send(s, tracked, token, evs).status_code == 204
     got = [e for e in events() if e["type"] in ("click", "select")]
     assert len(got) == 3
     for e in got:
         assert e["props"]["name"] == name
-        assert "label" not in e["props"] and "value" not in e["props"]
+        assert set(e["props"]) <= {"name", "kind"}
 
 
 def test_feedback_kind_label_is_kept(tracked):
@@ -663,7 +664,13 @@ def test_feedback_form_puts_no_typed_text_in_events(tracked, tmp_path, monkeypat
     s = requests.Session()
     token = page_token(s.get(tracked + "/prop/prop-a").text)
     cs = csrf(s.get(tracked + "/feedback").text)
-    send(s, tracked, token, [{"type": "click", "props": {"name": "feedback-helped", "kind": "button", "label": "Yes"}}])
+    # Models the payloads describe() in app.js builds (it does not drive app.js).
+    clicks = [{"type": "click", "props": {"name": n, "kind": k, "label": lab, "on": True}}
+              for n, k, lab in [("feedback-helped", "button", "Yes"), ("feedback-helped", "button", "Sí"),
+                                ("feedback-helped", "button", "是"), ("feedback-consent", "checkbox", "ThinkBallot may publish what I wrote"),
+                                ("feedback-over13", "checkbox", "Estoy de acuerdo, tengo 13 años o más"),
+                                ("feedback-over13", "checkbox", "我年滿13歲")]]
+    send(s, tracked, token, clicks)
     data = {"kind": "kind_words", "message": "UNIQUE-MSG-123 this helped me a lot", "role": "first_time",
             "city": "Zzyzx", "contact": "x@y.zz", "consent": "1", "over13": "1"}
     for step in ("preview", "confirm"):
@@ -671,5 +678,8 @@ def test_feedback_form_puts_no_typed_text_in_events(tracked, tmp_path, monkeypat
     assert s.post(tracked + "/feedback/helped", data={"csrf": cs, "answer": "yes"}).status_code < 400
     blob = json.dumps(events()).lower()
     assert of("pageview") and of("click")
-    for secret in ("unique-msg-123", "zzyzx", "x@y.zz", "yes"):
+    private = [e for e in of("click") if e["props"].get("name", "").startswith("feedback-")]
+    assert len(private) == len(clicks)
+    assert all(set(e["props"]) <= {"name", "kind"} for e in private)
+    for secret in ("unique-msg-123", "zzyzx", "x@y.zz"):
         assert secret not in blob
