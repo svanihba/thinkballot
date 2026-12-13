@@ -187,6 +187,13 @@ in the repo). Commands:
 - `approve <id> [--text "<trimmed text>"]`: only for kind words with consent and 13+. A trimmed text must be the
   original with words removed (the script checks the words appear in order; "…" may mark a cut). It refuses
   anything else, so a testimonial can be shortened but never reworded.
+  **Preview step (owner's request, 12 Dec 2026):** without `--confirm`, `approve` saves nothing. It prints the
+  original next to the text to be published, then the testimonial exactly as the About page will show it, with
+  its credit in English, Spanish and Chinese (rendered with the same template code as the site, shown as plain
+  text), and a confirmation code: the first 8 hex characters of SHA-256 over the id and the exact text. Running
+  `approve <id> [--text ...] --confirm <code>` saves it only if the code matches that id and text, so what gets
+  published is exactly what was previewed. (Two runs rather than a y/N prompt because the wrapper feeds the
+  script through stdin, so it can't also read a keyboard answer; my call.)
 - `unpublish <id>`: the owner's own choice only (for example a quote that turns out to break the rules); deletes
   the row. Not offered to the public.
 - `export`: prints approved testimonials with their credits (no emails) for use outside the site.
@@ -211,7 +218,7 @@ Preview: nothing saved until confirm, confirm re-validates tampered hidden field
 without email or without 13+, rate limits per network and site-wide, failed save keeps text. Helped: counts by
 day and language, no per-visitor row. Retention: feedback rows and emails are never deleted automatically; `/report` keeps its 60 days. About page: shows
 only approved ones, escapes HTML, credit format in all three languages, survives a missing file. Script:
-approve refuses non-consent and reworded text, export never contains emails, delete and unpublish delete the row.
+approve without --confirm saves nothing and prints the three-language preview; a wrong or stale code (text changed) is refused; approve refuses non-consent and reworded text, export never contains emails, delete and unpublish delete the row.
 
 ## Left to the builder
 
