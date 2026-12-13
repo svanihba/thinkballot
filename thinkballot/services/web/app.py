@@ -16,7 +16,6 @@ from . import analytics, i18n, reports
 
 SAMPLE_ZIP = "94087"
 MEASURE_ID_RE = re.compile(r"^(prop|local)-[a-z0-9-]{1,24}$")
-REPORT_PAGE_RE = re.compile(r"^/(?![/\\])[A-Za-z0-9._~%/-]*$")  # the page a report is about: a path here
 SAFE_NEXT_RE = re.compile(r"^/(?![/\\])[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*$")  # same-site path, no //host
 
 # Card field headings, in display order. YES and NO always use the same layout.
@@ -588,7 +587,7 @@ def create_app():
     def report_page():
         def clean_page(value):
             value = (value or "").strip()[:reports.PAGE_MAX]
-            return value if REPORT_PAGE_RE.fullmatch(value) else ""
+            return value if reports.PAGE_RE.fullmatch(value) else ""
         if request.method == "GET":
             try:
                 reports.purge()

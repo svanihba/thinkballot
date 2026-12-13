@@ -4,6 +4,7 @@ Nothing here is shown on the site; the owner reads the file on the server.
 """
 
 import os
+import re
 import sqlite3
 import threading
 import unicodedata
@@ -16,6 +17,8 @@ KEEP_DAYS = 60
 MESSAGE_MIN, MESSAGE_MAX, CONTACT_MAX, PAGE_MAX = 10, 2000, 200, 300
 PER_NETWORK_HOUR, SITEWIDE_HOUR = 5, 200
 SECURITY_SITEWIDE_HOUR = 50  # its own cap, so a flood of other reports can't block security reports
+
+PAGE_RE = re.compile(r"^/(?![/\\])[A-Za-z0-9._~%/-]*$")  # the page a report is about: a path here
 
 _lock = threading.Lock()
 
