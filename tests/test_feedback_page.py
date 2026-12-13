@@ -302,3 +302,26 @@ def test_about_shows_at_most_six_newest(fresh):
     html = requests.get(fresh + "/about").text
     assert html.count("<blockquote") == 6
     assert "number 7 " in html and "number 2 " in html and "number 1 " not in html and "number 0 " not in html
+
+
+def test_about_survives_unwritable_directory(fresh, tmp_path, monkeypatch):
+    import os
+    d = tmp_path / "locked"
+    d.mkdir()
+    d.chmod(0o500)
+    try:
+        if os.access(d, os.W_OK):
+            pytest.skip("directory permissions are not enforced here")
+        monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", d / "sub" / "reports.sqlite3")
+        r = requests.get(fresh + "/about")
+        assert r.status_code == 200 and "What people say" not in r.text and "What ThinkBallot is" in r.text
+    finally:
+        d.chmod(0o700)
+
+
+def test_about_survives_garbage_file(fresh, tmp_path, monkeypatch):
+    bad = tmp_path / "garbage.sqlite3"
+    bad.write_bytes(b"this is not a database " * 200)
+    monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", bad)
+    r = requests.get(fresh + "/about")
+    assert r.status_code == 200 and "What people say" not in r.text and "What ThinkBallot is" in r.text

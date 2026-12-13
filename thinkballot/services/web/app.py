@@ -580,10 +580,10 @@ def create_app():
     def about():
         try:
             items = testimonials.approved(6)
-        except sqlite3.Error:
-            items = []
-        for t in items:
-            t["credit"] = testimonials.credit(t["role"], t["city"], t["created"], g.lang)
+            for t in items:
+                t["credit"] = testimonials.credit(t["role"], t["city"], t["created"], g.lang)
+        except (sqlite3.Error, OSError, ValueError):
+            items = []  # About always renders, without the section
         return render_template("about.html", testimonials=items)
 
     @app.route("/report", methods=["GET", "POST"])
