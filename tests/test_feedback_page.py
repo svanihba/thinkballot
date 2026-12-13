@@ -339,3 +339,20 @@ def test_privacy_mentions_feedback(server, prefix):
     import html as h
     text = h.unescape(requests.get(server + prefix + "/neutral").text)
     assert PRIVACY_FEEDBACK[prefix] in text
+
+
+def test_feedback_site_wide_cap(fresh, monkeypatch):
+    monkeypatch.setattr(feedback, "SITEWIDE_HOUR", 2)
+    s, _, csrf = form(fresh)
+    codes = [post(s, fresh, csrf, "confirm", {**WORDS, "message": f"Site-wide cap message number {i}."}).status_code
+             for i in range(3)]
+    assert codes == [200, 200, 429] and len(rows()) == 2
+
+
+@pytest.mark.parametrize("const", ["HELPED_PER_NETWORK_HOUR", "HELPED_SITEWIDE_HOUR"])
+def test_helped_limits(fresh, monkeypatch, const):
+    monkeypatch.setattr(feedback, const, 2)
+    s, _, csrf = form(fresh)
+    codes = [s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "yes"}, allow_redirects=False).status_code
+             for _ in range(3)]
+    assert codes == [303, 303, 429] and tuple(helped()) == (2, 0)
