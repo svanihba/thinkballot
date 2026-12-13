@@ -657,13 +657,22 @@ def test_feedback_kind_label_is_kept(tracked):
     assert of("select")[0]["props"]["label"] == "Kind words"
 
 
+def test_feedback_kind_radio_click_keeps_its_label(tracked):
+    s = requests.Session()
+    token = page_token(s.get(tracked + "/feedback").text)
+    ev = {"type": "click", "props": {"name": "feedback-kind", "kind": "radio", "label": "Kind words", "on": True}}
+    assert send(s, tracked, token, [ev], page="/feedback").status_code == 204
+    assert of("click")[0]["props"]["label"] == "Kind words"
+
+
 def test_feedback_form_puts_no_typed_text_in_events(tracked, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", tmp_path / "reports.sqlite3")
     from test_verification import reset_limits
     reset_limits()
     s = requests.Session()
-    token = page_token(s.get(tracked + "/prop/prop-a").text)
-    cs = csrf(s.get(tracked + "/feedback").text)
+    page = s.get(tracked + "/feedback")
+    token, cs = page_token(page.text), csrf(page.text)
+    assert token and page.headers["Cache-Control"] == "no-store"
     # Models the payloads describe() in app.js builds (it does not drive app.js).
     clicks = [{"type": "click", "props": {"name": n, "kind": k, "label": lab, "on": True}}
               for n, k, lab in [("feedback-helped", "button", "Yes"), ("feedback-helped", "button", "Sí"),
@@ -678,8 +687,11 @@ def test_feedback_form_puts_no_typed_text_in_events(tracked, tmp_path, monkeypat
     assert s.post(tracked + "/feedback/helped", data={"csrf": cs, "answer": "yes"}).status_code < 400
     blob = json.dumps(events()).lower()
     assert of("pageview") and of("click")
-    private = [e for e in of("click") if e["props"].get("name", "").startswith("feedback-")]
+    private = [e for e in of("click") if e["props"].get("name") in analytics.PRIVATE_CONTROLS]
     assert len(private) == len(clicks)
     assert all(set(e["props"]) <= {"name", "kind"} for e in private)
+    assert [e["props"] for e in of("feedback_preview")] == [{"kind": "kind_words"}]
+    assert [e["props"] for e in of("feedback")] == [{"kind": "kind_words"}]
+    assert [e["props"] for e in of("helped")] == [{}]
     for secret in ("unique-msg-123", "zzyzx", "x@y.zz"):
         assert secret not in blob

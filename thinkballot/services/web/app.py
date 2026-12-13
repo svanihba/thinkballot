@@ -1,6 +1,7 @@
 """web service: the pages voters see. It reads data only through the other services' APIs."""
 
 import datetime as dt
+import logging
 import re
 import secrets
 import sqlite3
@@ -13,6 +14,8 @@ from ...servicekit import ServiceClient, ServiceError
 from ...suggested import SUGGESTED_QUESTIONS
 from . import analytics, feedback, i18n, reports, testimonials
 from .i18n import PACIFIC, SPANISH_MONTHS
+
+log = logging.getLogger("thinkballot.web")
 
 SAMPLE_ZIP = "94087"
 MEASURE_ID_RE = re.compile(r"^(prop|local)-[a-z0-9-]{1,24}$")
@@ -582,7 +585,8 @@ def create_app():
             items = testimonials.approved(6)
             for t in items:
                 t["credit"] = testimonials.credit(t["role"], t["city"], t["created"], g.lang)
-        except (sqlite3.Error, OSError, ValueError):
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            log.warning("About page: testimonials unavailable (%s: %s)", type(exc).__name__, exc)
             items = []  # About always renders, without the section
         return render_template("about.html", testimonials=items)
 
