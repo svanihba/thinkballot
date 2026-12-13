@@ -177,7 +177,9 @@ def test_unpublish_and_delete_remove_the_row():
         m = feedback_message(i)
         testimonials.approve(i, None, testimonials.confirm_code(i, m))
     testimonials.unpublish(a)
-    assert status(a) == "new"
+    from contextlib import closing
+    with closing(feedback.connect()) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM feedback WHERE id = ?", (a,)).fetchone()[0] == 0
     assert [t["text"] for t in testimonials.approved()] == ["Another kind note, thank you!"]
     testimonials.delete(b)
     assert testimonials.approved() == []
@@ -234,6 +236,25 @@ def test_export_has_credit_in_own_language_and_escapes():
     out = testimonials.export()
     assert "— 首次投票者，San Jose · 2026年" in out
     assert "@" not in out and "\u009b" not in out and "\\x9b" in out
+
+
+def test_unpublish_refuses_a_row_that_is_not_published(capsys):
+    fid = make()
+    with pytest.raises(ValueError, match="not published"):
+        testimonials.unpublish(fid)
+    assert status(fid) == "new"
+    assert testimonials.main(["--db", str(config.PROBLEM_REPORTS_DB_PATH), "unpublish", str(fid)]) == 1
+    assert "Refused" in capsys.readouterr().err
+
+
+def test_published_command_lists_ids_and_text_without_emails(capsys):
+    fid = make(message="Plain kind \x1b[31m words here, thanks!")
+    other = make(message="Never approved kind words, thanks!")
+    testimonials.approve(fid, None, testimonials.confirm_code(fid, feedback_message(fid)))
+    assert testimonials.main(["--db", str(config.PROBLEM_REPORTS_DB_PATH), "published"]) == 0
+    out = capsys.readouterr().out
+    assert f"#{fid}" in out and f"#{other}" not in out and "[en]" in out and "words here, thanks!" in out
+    assert "@" not in out and "example.com" not in out and "\x1b" not in out
 
 
 def test_unpublish_delete_unknown_id():

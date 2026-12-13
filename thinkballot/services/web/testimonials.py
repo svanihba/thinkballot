@@ -150,11 +150,12 @@ def approved(limit=6):
 
 
 def unpublish(fid):
+    """Remove a published testimonial: the row is deleted, so a repeated approve cannot bring it back."""
     with closing(feedback.connect()) as conn, conn:
-        cur = conn.execute("UPDATE feedback SET status = 'new', approved_text = NULL, approved_at = NULL "
-                           "WHERE id = ?", (fid,))
+        cur = conn.execute("DELETE FROM feedback WHERE id = ? AND status = 'approved'", (fid,))
         if cur.rowcount == 0:
-            raise ValueError(f"No feedback with id {fid}.")
+            exists = conn.execute("SELECT 1 FROM feedback WHERE id = ?", (fid,)).fetchone()
+            raise ValueError(f"Feedback {fid} is not published." if exists else f"No feedback with id {fid}.")
 
 
 def delete(fid):
@@ -171,6 +172,16 @@ def export():
                             "WHERE status = 'approved' ORDER BY approved_at DESC, id DESC").fetchall()
     return "\n\n".join(f"{safe(text)}\n{safe(credit(role, city, created, lang))}"
                         for text, lang, role, city, created in rows)
+
+
+def _published():
+    with closing(feedback.connect()) as conn:
+        rows = conn.execute("SELECT id, approved_at, lang, approved_text FROM feedback "
+                            "WHERE status = 'approved' ORDER BY approved_at DESC, id DESC").fetchall()
+    print(f"{len(rows)} published")
+    for fid, approved_at, lang, text in rows:
+        print(f"\n--- #{fid}  {approved_at}  [{lang}]")
+        print(safe(text))
 
 
 def _list(days):
@@ -203,6 +214,7 @@ def main(argv):
     for name in ("unpublish", "delete"):
         sub.add_parser(name).add_argument("id", type=int)
     sub.add_parser("export")
+    sub.add_parser("published")
     args = ap.parse_args(argv)
     if not Path(args.db).is_file():
         print(f"Refused: no database at {args.db}.", file=sys.stderr)
@@ -224,6 +236,8 @@ def main(argv):
         elif args.cmd == "delete":
             delete(args.id)
             print(f"Deleted feedback {args.id}.")
+        elif args.cmd == "published":
+            _published()
         else:
             print(export())
     except ValueError as e:
