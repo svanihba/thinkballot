@@ -1,0 +1,192 @@
+"""The /feedback page: one-tap Did it help, preview before sending, confirm re-checks everything."""
+
+import re
+import sqlite3
+
+import pytest
+import requests
+
+from thinkballot import config
+from thinkballot.services.web import feedback
+
+
+@pytest.fixture
+def fresh(server, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", tmp_path / "reports.sqlite3")
+    from thinkballot import ratelimit
+    ratelimit.allow("report", "warm-up", [(1, 1)])
+    from test_verification import reset_limits
+    reset_limits()
+    return server
+
+
+def form(server, path="/feedback"):
+    s = requests.Session()
+    page = s.get(server + path)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+    return s, page, csrf
+
+
+def rows():
+    with sqlite3.connect(config.PROBLEM_REPORTS_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        try:
+            return [dict(r) for r in conn.execute("SELECT * FROM feedback ORDER BY id")]
+        except sqlite3.OperationalError:
+            return []
+
+
+def helped():
+    with sqlite3.connect(config.PROBLEM_REPORTS_DB_PATH) as conn:
+        try:
+            return conn.execute("SELECT COALESCE(SUM(yes),0), COALESCE(SUM(no),0) FROM helped").fetchone()
+        except sqlite3.OperationalError:
+            return (0, 0)
+
+
+WORDS = {"kind": "kind_words", "message": "I finally understood Prop 3 before talking with my parents.",
+         "role": "first_time", "city": "San Jose", "consent": "1", "over13": "1", "contact": "a@example.com"}
+
+
+def post(s, server, csrf, step, data=None, path="/feedback"):
+    return s.post(server + path, data={"csrf": csrf, "step": step, **(data or WORDS)})
+
+
+def test_footer_links_to_feedback(server):
+    assert 'href="/feedback"' in requests.get(server + "/prop-a").text
+    assert 'href="/es/feedback"' in requests.get(server + "/es/prop-a").text
+
+
+def test_preview_saves_nothing(fresh):
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "preview")
+    assert r.status_code == 200 and "Check before sending" in r.text and WORDS["message"] in r.text
+    assert rows() == []
+
+
+def test_confirm_saves_one_row(fresh):
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "confirm")
+    assert r.status_code == 200 and "Thank you" in r.text
+    [row] = rows()
+    assert (row["kind"], row["role"], row["lang"], row["contact"], row["city"]) == \
+        ("kind_words", "first_time", "en", "a@example.com", "San Jose")
+    assert row["consent"] == 1 and row["over13"] == 1
+
+
+def test_confirm_twice_is_one_row_and_a_thank_you(fresh):
+    s, _, csrf = form(fresh)
+    post(s, fresh, csrf, "confirm")
+    assert "Thank you" in post(s, fresh, csrf, "confirm").text
+    assert len(rows()) == 1
+
+
+def test_edit_keeps_every_field(fresh):
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "edit")
+    assert r.status_code == 200 and "Check before sending" not in r.text
+    assert WORDS["message"] in r.text and 'value="San Jose"' in r.text
+    assert re.search(r'<option value="first_time"\s+selected', r.text)
+    assert re.search(r'name="kind" value="kind_words"[^>]*checked', r.text)
+    assert re.search(r'name="consent"[^>]*checked', r.text) and re.search(r'name="over13"[^>]*checked', r.text)
+    assert 'value="a@example.com"' in r.text
+
+
+def test_published_look_only_with_consent(fresh):
+    s, _, csrf = form(fresh)
+    assert "— First-time voter, San Jose ·" in post(s, fresh, csrf, "preview").text
+    r = post(s, fresh, csrf, "preview", {**WORDS, "consent": ""})
+    assert r.status_code == 200 and "— First-time voter" not in r.text
+    r = post(s, fresh, csrf, "preview", {**WORDS, "kind": "idea"})
+    assert "— First-time voter" not in r.text
+
+
+@pytest.mark.parametrize("change", [{"over13": ""}, {"role": "mayor"}, {"message": "x" * 1501}])
+def test_confirm_revalidates_tampered_fields(fresh, change):
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "confirm", {**WORDS, **change})
+    assert r.status_code == 400 and rows() == []
+
+
+def test_html_is_shown_as_text(fresh):
+    s, _, csrf = form(fresh)
+    data = {**WORDS, "message": "<script>alert(1)</script> fine text"}
+    for step in ("preview", "confirm", "edit"):
+        r = post(s, fresh, csrf, step, data)
+        assert "<script>alert(1)" not in r.text
+    assert "&lt;script&gt;" in post(s, fresh, csrf, "preview", data).text
+
+
+def test_without_csrf_refused(fresh):
+    r = requests.post(fresh + "/feedback", data={"step": "confirm", **WORDS})
+    assert r.status_code == 400 and rows() == []
+
+
+def test_trap_field_thanked_not_saved(fresh):
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "confirm", {**WORDS, "website": "http://spam"})
+    assert r.status_code == 200 and "Thank you" in r.text and rows() == []
+
+
+def test_rate_limit_counts_only_confirms(fresh):
+    s, _, csrf = form(fresh)
+    for _ in range(10):
+        assert post(s, fresh, csrf, "preview").status_code == 200
+    for i in range(5):
+        data = {**WORDS, "message": f"This is message number {i} for the limit."}
+        assert post(s, fresh, csrf, "confirm", data).status_code == 200
+    r = post(s, fresh, csrf, "confirm", {**WORDS, "message": "This is the sixth message here."})
+    assert r.status_code == 429 and len(rows()) == 5
+
+
+def test_failed_save_keeps_text(fresh, monkeypatch):
+    def broken(*a, **k):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(feedback, "save", broken)
+    s, _, csrf = form(fresh)
+    r = post(s, fresh, csrf, "confirm")
+    assert r.status_code == 503 and WORDS["message"] in r.text and "couldn't be saved" in r.text
+
+
+def test_no_store_and_noindex(fresh, monkeypatch):
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    s, page, csrf = form(fresh)
+    responses = [page] + [post(s, fresh, csrf, step) for step in ("preview", "confirm")]
+    for r in responses:
+        assert r.headers["Cache-Control"] == "no-store"
+        assert 'name="robots" content="noindex"' in r.text
+
+
+def test_helped_yes_counts_and_thanks(fresh):
+    s, page, csrf = form(fresh)
+    assert "Thanks for telling us." not in page.text
+    r = s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "yes"}, allow_redirects=False)
+    assert r.status_code == 303 and r.headers["Location"].endswith("/feedback?helped=1")
+    assert "Thanks for telling us." in s.get(fresh + "/feedback?helped=1").text
+    assert tuple(helped()) == (1, 0)
+
+
+def test_helped_rejects_other_answers(fresh):
+    s, _, csrf = form(fresh)
+    r = s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "maybe"}, allow_redirects=False)
+    assert r.status_code == 400 and tuple(helped()) == (0, 0)
+
+
+def test_helped_needs_csrf(fresh):
+    r = requests.post(fresh + "/feedback/helped", data={"answer": "yes"}, allow_redirects=False)
+    assert r.status_code == 400 and tuple(helped()) == (0, 0)
+
+
+def test_feedback_page_in_spanish_and_chinese(fresh):
+    for lang in ("es", "zh"):
+        r = requests.get(f"{fresh}/{lang}/feedback")
+        assert r.status_code == 200
+        for label in ("An idea for the site", "A complaint", "Kind words", "It felt one-sided",
+                      "It was hard to understand", "A translation problem", "First-time voter"):
+            assert label not in r.text
+
+
+def test_spanish_confirm_saves_the_language(fresh):
+    s, _, csrf = form(fresh, "/es/feedback")
+    r = post(s, fresh, csrf, "confirm", path="/es/feedback")
+    assert r.status_code == 200 and rows()[0]["lang"] == "es"

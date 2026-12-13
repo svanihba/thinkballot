@@ -11,7 +11,7 @@ from flask import Flask, abort, flash, g, jsonify, redirect, render_template, re
 from ... import config, ratelimit
 from ...servicekit import ServiceClient, ServiceError
 from ...suggested import SUGGESTED_QUESTIONS
-from . import analytics, i18n, reports
+from . import analytics, feedback, i18n, reports, testimonials
 from .i18n import PACIFIC, SPANISH_MONTHS
 
 SAMPLE_ZIP = "94087"
@@ -616,6 +616,74 @@ def create_app():
                                    error=_("Your report couldn't be saved. Please try again in a minute.")), 503
         analytics.log("report", {"kind": kind})
         return render_template("report.html", sent=True)
+
+    def blank_feedback():
+        return feedback.validate({})[0] | {"kind": "", "message": ""}
+
+    @app.route("/feedback", methods=["GET", "POST"])
+    def feedback_page():
+        def page(status=200, **ctx):
+            ctx.setdefault("f", blank_feedback())
+            resp = app.make_response((render_template("feedback.html", **ctx), status))
+            resp.headers["Cache-Control"] = "no-store"  # the page can hold an email address
+            return resp
+
+        def shown(f):  # what to put back in the form: never more than a form would have accepted
+            return {**f, "message": f["message"][:feedback.MESSAGE_MAX], "contact": f["contact"][:feedback.CONTACT_MAX],
+                    "city": f["city"][:feedback.CITY_MAX]}
+        if request.method == "GET":
+            kind, path = request.args.get("kind"), (request.args.get("page") or "").strip()
+            f = blank_feedback()
+            f["kind"] = kind if kind in feedback.KINDS else ""
+            f["page"] = path if reports.PAGE_RE.fullmatch(path[:reports.PAGE_MAX]) else ""
+            return page(f=f, helped=request.args.get("helped") == "1")
+        form = request.form
+        step = form.get("step")
+        f, error = feedback.validate(form)
+        f = shown(f)
+        if step == "edit":
+            return page(f=f)
+        if form.get("website"):  # a field people never see: only form-filling bots fill it in
+            return page(sent=True)
+        if error:
+            return page(400, f=f, error=_(error))
+        if step != "confirm":
+            analytics.log("feedback_preview", {"kind": f["kind"]})
+            credit = (testimonials.credit(f["role"], f["city"], dt.datetime.now(dt.timezone.utc).isoformat(), g.lang)
+                      if f["kind"] == "kind_words" and f["consent"] and f["over13"] else "")
+            return page(preview=True, f=f, credit=credit)
+        if not (ratelimit.allow("feedback", ratelimit.client_key(request.remote_addr),
+                                [(feedback.PER_NETWORK_HOUR, 3600)])
+                and ratelimit.allow("feedback", None, [(feedback.SITEWIDE_HOUR, 3600)])):
+            return page(429, f=f, error=_("Too many messages right now. Please try again in an hour."))
+        try:
+            feedback.save(f, g.lang)  # None means the same message was just saved: still a success
+        except sqlite3.Error:
+            return page(503, f=f, error=_("Your feedback couldn't be saved. Please try again in a minute."))
+        analytics.log("feedback", {"kind": f["kind"]})
+        return page(sent=True)
+
+    @app.post("/feedback/helped")
+    def feedback_helped():
+        answer = request.form.get("answer")
+        if answer not in ("yes", "no"):
+            return page_error(_("Please choose Yes or No."), 400)
+        if not (ratelimit.allow("helped", ratelimit.client_key(request.remote_addr),
+                                [(feedback.HELPED_PER_NETWORK_HOUR, 3600)])
+                and ratelimit.allow("helped", None, [(feedback.HELPED_SITEWIDE_HOUR, 3600)])):
+            return page_error(_("Too many answers right now. Please try again in an hour."), 429)
+        try:
+            feedback.add_helped(answer, g.lang)
+        except sqlite3.Error:
+            return page_error(_("Your answer couldn't be saved. Please try again in a minute."), 503)
+        analytics.log("helped", {})  # never the answer
+        return redirect(lp("/feedback") + "?helped=1", 303)
+
+    def page_error(text, status):
+        resp = app.make_response((render_template("feedback.html", f=blank_feedback(),
+                                                  error=text), status))
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @app.get("/.well-known/security.txt")
     def security_txt():

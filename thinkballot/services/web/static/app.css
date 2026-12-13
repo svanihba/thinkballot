@@ -233,3 +233,18 @@ details.maybe summary strong { color: var(--ink); font-size: 1rem; }
 .home-results-list li > a { display: block; font-family: var(--serif); font-weight: 600; color: var(--ink); text-decoration: none; line-height: 1.3; }
 .home-results-list li > a:hover span:last-child { text-decoration: underline; }
 .home-results-list .tag { margin-right: 0.3rem; }
+
+/* Feedback page */
+.feedback-form fieldset { border: 0; padding: 0; margin: 1rem 0; }
+.feedback-form legend { font-family: var(--sans); font-weight: 600; font-size: 0.9rem; padding: 0; }
+.report-form .choice { font-weight: 400; display: flex; gap: 0.6rem; align-items: flex-start; }
+.report-form .choice input { display: inline-block; width: auto; min-height: 0; margin: 0.25rem 0 0; }
+.report-form .consent { border-top: 1px solid var(--ink-soft); padding-top: 0.6rem; }
+.helped { max-width: 40rem; }
+.helped .btn { margin-left: 0.5rem; }
+.summary dt { font-weight: 600; font-size: 0.85rem; margin-top: 0.6rem; }
+.summary dd { margin: 0; overflow-wrap: anywhere; }
+.summary .msg { white-space: pre-wrap; }
+.testimonial { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--teal); }
+.testimonial blockquote { margin: 0; font-family: var(--serif, inherit); font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.testimonial figcaption { margin-top: 0.4rem; font-size: 0.9rem; color: var(--ink-soft); }

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_testimonial.html" import testimonial %}
+{% set kind_labels = {"idea": _("An idea for the site"), "complaint": _("A complaint"), "kind_words": _("Kind words"),
+   "one_sided": _("It felt one-sided"), "hard": _("It was hard to understand"), "translation": _("A translation problem")} %}
+{% set role_labels = {"none": _("Rather not say"), "first_time": _("First-time voter"), "voter": _("Voter"),
+   "student": _("Student"), "parent": _("Parent"), "teacher": _("Teacher"), "journalist": _("Journalist"), "other": _("Other")} %}
+{% block title %}{{ _a("Feedback") }} · ThinkBallot{% endblock %}
+{% block main %}
+<div class="eyebrow">{{ _("Feedback") }}</div>
+{% if sent %}
+<h1>{{ _("Thank you") }}</h1>
+<p class="lede">{{ _("Your feedback was sent. If you left an email address, we may write back.") }}</p>
+<p><a class="btn ghost" href="{{ lp('/') }}">{{ _("Back to ThinkBallot") }}</a></p>
+{% elif preview %}
+<h1>{{ _("Check before sending") }}</h1>
+<form method="post" action="{{ lp('/feedback') }}" class="report-form panel">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for name in ("kind", "page", "message", "role", "contact", "city") %}<input type="hidden" name="{{ name }}" value="{{ f[name] }}">
+  {% endfor %}{% if f.consent %}<input type="hidden" name="consent" value="1">{% endif %}{% if f.over13 %}<input type="hidden" name="over13" value="1">{% endif %}
+  <dl class="summary">
+    <dt>{{ _("Kind") }}</dt><dd>{{ kind_labels[f.kind] }}</dd>
+    <dt>{{ _("Page") }}</dt><dd>{{ f.page or "-" }}</dd>
+    <dt>{{ _("Who you are") }}</dt><dd>{{ role_labels[f.role] }}</dd>
+    {% if f.kind == "kind_words" %}<dt>{{ _("Your city") }}</dt><dd>{{ f.city or "-" }}</dd>{% endif %}
+    <dt>{{ _("Email") }}</dt><dd>{{ f.contact or _("(none)") }}</dd>
+    <dt>{{ _("Your message") }}</dt><dd class="msg">{{ f.message }}</dd>
+  </dl>
+  {% if credit %}
+  <p><strong>{{ _("How it would appear on ThinkBallot if we publish it:") }}</strong></p>
+  {{ testimonial(f.message, credit, lang) }}
+  <p>{{ _("Once published, it can't be withdrawn.") }}</p>
+  {% endif %}
+  <button class="btn ghost" type="submit" name="step" value="edit" data-track="feedback-edit">{{ _("Change it") }}</button>
+  <button class="btn" type="submit" name="step" value="confirm" data-track="feedback-confirm">{{ _("Confirm and send") }}</button>
+</form>
+{% else %}
+<h1>{{ _("Feedback") }}</h1>
+<p class="lede">{{ _("Tell us what you think of ThinkBallot.") }}</p>
+<div class="panel helped">
+  {% if helped %}<p role="status">{{ _("Thanks for telling us.") }}</p>
+  {% else %}
+  <form method="post" action="{{ lp('/feedback/helped') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <strong>{{ _("Did ThinkBallot help you?") }}</strong>
+    <button class="btn ghost" type="submit" name="answer" value="yes" data-track="feedback-helped">{{ _("Yes") }}</button>
+    <button class="btn ghost" type="submit" name="answer" value="no" data-track="feedback-helped">{{ _("No") }}</button>
+  </form>
+  {% endif %}
+</div>
+<form method="post" action="{{ lp('/feedback') }}" class="report-form panel feedback-form">
+  {% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="step" value="preview">
+  <fieldset class="choices"><legend>{{ _("What would you like to tell us?") }}</legend>
+    {% for k, label in kind_labels.items() %}<label class="choice"><input type="radio" name="kind" value="{{ k }}"{% if f.kind == k %} checked{% endif %} required data-track="feedback-kind"> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <label>{{ _("Which page?") }} <span class="hint">({{ _("only for one-sided, hard to understand, translation") }})</span>
+    <input type="text" name="page" value="{{ f.page }}" maxlength="300" autocomplete="off"></label>
+  <label>{{ _("Your message") }}
+    <textarea name="message" minlength="10" maxlength="1500" required>{{ f.message }}</textarea></label>
+  <label>{{ _("Who are you?") }} <span class="hint">({{ _("optional") }})</span>
+    <select name="role" data-track="feedback-role">
+      {% for r, label in role_labels.items() %}<option value="{{ r }}"{% if f.role == r %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}</select></label>
+  <label>{{ _("Your email, if you'd like a reply") }} <span class="hint">({{ _("optional") }})</span>
+    <input type="email" name="contact" value="{{ f.contact }}" maxlength="200" autocomplete="email"></label>
+  <fieldset class="consent"><legend>{{ _("Only if you chose Kind words") }}</legend>
+    <p class="hint">{{ _("These two boxes and the city only apply to Kind words. Leave them alone for anything else.") }}</p>
+    <label class="choice"><input type="checkbox" name="consent" value="1"{% if f.consent %} checked{% endif %} data-track="feedback-consent"> {{ _("ThinkBallot may publish what I wrote, on its website and in material about ThinkBallot, credited only as my role, my city and the month, like “First-time voter, San Jose · November 2026”. I understand that once it's published, it can't be withdrawn.") }}</label>
+    <label class="choice"><input type="checkbox" name="over13" value="1"{% if f.over13 %} checked{% endif %} data-track="feedback-over13"> {{ _("I'm 13 or older.") }}</label>
+    <label>{{ _("Your city") }} <span class="hint">({{ _("optional") }})</span>
+      <input type="text" name="city" value="{{ f.city }}" maxlength="40" autocomplete="off"></label>
+  </fieldset>
+  <label class="trap" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+  <p class="hint">{{ _("Please don't tell us how you voted or plan to vote, and don't include names, addresses or phone numbers.") }}</p>
+  <button class="btn" type="submit" data-track="feedback-preview">{{ _("Send") }}</button>
+  <p class="hint">{{ _("Feedback, and any email you give, is kept and never shown on the site. Kind words you let us publish are shown without your email; once published, they can't be withdrawn.") }}</p>
+</form>
+{% endif %}
+{% endblock %}
