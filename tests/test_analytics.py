@@ -631,3 +631,45 @@ def test_nav_links_have_stable_names(tracked):
     html = requests.get(tracked + "/about").text
     for name in ["nav-ballot", "nav-search", "nav-ask", "nav-methodology", "nav-about"]:
         assert f'data-track="{name}"' in html, name
+
+
+@pytest.mark.parametrize("name", ["feedback-helped", "feedback-consent", "feedback-over13", "feedback-role"])
+def test_private_feedback_controls_lose_label_and_value(tracked, name):
+    s = requests.Session()
+    token = page_token(s.get(tracked + "/prop/prop-a").text)
+    evs = [{"type": "click", "props": {"name": name, "kind": "button", "label": "Yes"}},
+           {"type": "click", "props": {"name": name, "kind": "button", "label": "Sí", "value": "yes"}},
+           {"type": "select", "props": {"name": name, "value": "first_time", "label": "First-time voter"}}]
+    assert send(s, tracked, token, evs).status_code == 204
+    got = [e for e in events() if e["type"] in ("click", "select")]
+    assert len(got) == 3
+    for e in got:
+        assert e["props"]["name"] == name
+        assert "label" not in e["props"] and "value" not in e["props"]
+
+
+def test_feedback_kind_label_is_kept(tracked):
+    s = requests.Session()
+    token = page_token(s.get(tracked + "/prop/prop-a").text)
+    ev = {"type": "select", "props": {"name": "feedback-kind", "value": "kind_words", "label": "Kind words"}}
+    send(s, tracked, token, [ev])
+    assert of("select")[0]["props"]["label"] == "Kind words"
+
+
+def test_feedback_form_puts_no_typed_text_in_events(tracked, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", tmp_path / "reports.sqlite3")
+    from test_verification import reset_limits
+    reset_limits()
+    s = requests.Session()
+    token = page_token(s.get(tracked + "/prop/prop-a").text)
+    cs = csrf(s.get(tracked + "/feedback").text)
+    send(s, tracked, token, [{"type": "click", "props": {"name": "feedback-helped", "kind": "button", "label": "Yes"}}])
+    data = {"kind": "kind_words", "message": "UNIQUE-MSG-123 this helped me a lot", "role": "first_time",
+            "city": "Zzyzx", "contact": "x@y.zz", "consent": "1", "over13": "1"}
+    for step in ("preview", "confirm"):
+        assert s.post(tracked + "/feedback", data={"csrf": cs, "step": step, **data}).status_code == 200
+    assert s.post(tracked + "/feedback/helped", data={"csrf": cs, "answer": "yes"}).status_code < 400
+    blob = json.dumps(events()).lower()
+    assert of("pageview") and of("click")
+    for secret in ("unique-msg-123", "zzyzx", "x@y.zz", "yes"):
+        assert secret not in blob

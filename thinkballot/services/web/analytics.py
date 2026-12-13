@@ -46,6 +46,9 @@ CLIENT_EVENTS = {
     "error": {"message": (str, 200), "source": (str, 120), "line": (int, 10_000_000)},
 }
 
+# Controls whose answer is private: the browser's label and value for them are never kept.
+PRIVATE_CONTROLS = frozenset({"feedback-helped", "feedback-consent", "feedback-over13", "feedback-role"})
+
 
 def opted_out():
     return request.headers.get("Sec-GPC") == "1" or request.headers.get("DNT") == "1"
@@ -183,6 +186,9 @@ def clean_client_event(raw):
         value = _clean_value(kind, props.get(name))
         if value is not None:
             clean[name] = value
+    if raw["type"] in ("click", "select") and clean.get("name") in PRIVATE_CONTROLS:
+        clean.pop("label", None)
+        clean.pop("value", None)
     ts = raw.get("ts")
     return {"type": raw["type"], "props": clean,
             "client_ts": ts if isinstance(ts, int) and not isinstance(ts, bool) and 0 <= ts < 2 ** 53 else None}
