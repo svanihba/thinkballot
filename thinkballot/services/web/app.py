@@ -5,7 +5,6 @@ import re
 import secrets
 import sqlite3
 import time
-from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 
@@ -13,7 +12,7 @@ from ... import config, ratelimit
 from ...servicekit import ServiceClient, ServiceError
 from ...suggested import SUGGESTED_QUESTIONS
 from . import analytics, i18n, reports
-from .i18n import SPANISH_MONTHS
+from .i18n import PACIFIC, SPANISH_MONTHS
 
 SAMPLE_ZIP = "94087"
 MEASURE_ID_RE = re.compile(r"^(prop|local)-[a-z0-9-]{1,24}$")
@@ -36,7 +35,6 @@ FIELD_HEADINGS = {
 }
 
 
-PACIFIC = ZoneInfo("America/Los_Angeles")
 POLLS_CLOSE = dt.time(20, 0)  # 8 p.m. Pacific on election day
 
 

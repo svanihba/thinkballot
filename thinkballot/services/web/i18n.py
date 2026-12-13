@@ -15,9 +15,11 @@ Two kinds of text, kept apart:
 import json
 import re
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
 
+PACIFIC = ZoneInfo("America/Los_Angeles")
 SPANISH_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
                   "noviembre", "diciembre"]
 

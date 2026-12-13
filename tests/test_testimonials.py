@@ -1,7 +1,5 @@
 """Testimonial rules and the approval tool."""
 
-import json
-
 import pytest
 
 from thinkballot import config
@@ -64,6 +62,14 @@ def test_credit_month_is_pacific():
     ("a b c", "a … c", True),
     ("a b c", "a ... c", True),
     ("a b", "", False),
+    ("I did not like it", "I did like it", False),
+    ("I didn't like it", "I did like it", False),
+    ("I didn\u2019t like it", "I did like it", False),
+    ("No me gustó", "me gustó", False),
+    ("我不喜歡", "我喜歡", False),
+    ("It was clear. I did not like the color.", "It was clear.", False),
+    ("I did not like it. Thanks for the clear pages.", "I did not like it.", True),
+    ("Great site, but I never felt lost. Thanks", "I never felt lost.", True),
 ])
 def test_is_trim(original, trimmed, ok):
     assert testimonials.is_trim(original, trimmed) is ok
@@ -186,7 +192,7 @@ def test_export_has_no_emails():
     testimonials.approve(fid, None, testimonials.confirm_code(fid, m))
     out = testimonials.export()
     assert "@" not in out and "example.com" not in out
-    assert json.loads(out)[0]["text"] == m
+    assert out == m + "\n— First-time voter, San Jose · " + out.rsplit("· ", 1)[1]
 
 
 def test_list_escapes_control_characters(capsys):
@@ -211,3 +217,33 @@ def test_cli_round_trip(capsys):
 def test_cli_refusal_returns_1(capsys):
     fid = make(consent=False, over13=False)
     assert testimonials.main(["--db", str(config.PROBLEM_REPORTS_DB_PATH), "approve", str(fid)]) == 1
+
+
+def test_preview_shows_original_and_published_text():
+    fid = make()
+    out = testimonials.preview(fid, "I understood Prop 3.")
+    assert "Original: I finally understood Prop 3. Thanks!" in out
+    assert "Publishing: I understood Prop 3." in out
+
+
+def test_export_has_credit_in_own_language_and_escapes():
+    fid = feedback.save({"kind": "kind_words", "page": "", "message": "這個網站很清楚\u009b，謝謝！",
+                         "role": "first_time", "contact": "a@example.com", "city": "San Jose",
+                         "consent": True, "over13": True}, "zh")
+    testimonials.approve(fid, None, testimonials.confirm_code(fid, feedback_message(fid)))
+    out = testimonials.export()
+    assert "— 首次投票者，San Jose · 2026年" in out
+    assert "@" not in out and "\u009b" not in out and "\\x9b" in out
+
+
+def test_unpublish_delete_unknown_id():
+    with pytest.raises(ValueError):
+        testimonials.unpublish(999)
+    with pytest.raises(ValueError):
+        testimonials.delete(999)
+
+
+def test_cli_refuses_missing_db(tmp_path, capsys):
+    missing = tmp_path / "nope.sqlite3"
+    assert testimonials.main(["--db", str(missing), "list"]) == 1
+    assert not missing.exists()

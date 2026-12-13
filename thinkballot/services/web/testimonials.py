@@ -10,19 +10,17 @@ for exactly that text. Run as a script on the server:
 
 import argparse
 import hashlib
-import json
 import re
 import sys
+from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from ... import config
 from . import feedback
-from .i18n import SPANISH_MONTHS
+from .i18n import PACIFIC, SPANISH_MONTHS
 
-PACIFIC = ZoneInfo("America/Los_Angeles")
 LANGS = ("en", "es", "zh")
 
 ROLE_NAMES = {
@@ -55,8 +53,26 @@ def credit(role, city, created_iso, lang):
     return f"— {who} · {month}"
 
 
+NEGATIONS = {"not", "no", "never", "nothing", "nobody", "none", "neither", "nor", "without",  # English
+             "nunca", "nada", "ni", "tampoco", "jamás", "sin", "ningún", "ninguna", "ninguno"}  # Spanish (and "no")
+NEGATION_CHARS = "不沒没別别未無无非莫"  # Chinese
+NT = re.compile(r"n['’]t\b")  # didn't, don't, can't ...
+
+
+def _negations(text):
+    low = text.lower()
+    counts = Counter(w for w in re.findall(r"\w+", low) if w in NEGATIONS)
+    counts.update(ch for ch in low if ch in NEGATION_CHARS)
+    counts["n't"] = len(NT.findall(low))
+    return counts
+
+
 def is_trim(original, trimmed):
-    """True when `trimmed` is the original with words removed: an ordered subsequence of its tokens."""
+    """True when `trimmed` is the original with words removed: an ordered subsequence of its tokens, that
+    keeps every negation, so a trim can't reverse the meaning ("did not like" must not become "did like")."""
+    kept = _negations(trimmed)
+    if any(kept[k] < n for k, n in _negations(original).items()):
+        return False
     want = [t for t in TOKEN.findall(trimmed.replace("...", "…")) if t != "…"]
     have = iter(TOKEN.findall(original))
     return bool(want) and all(any(t == h for h in have) for t in want)
@@ -100,7 +116,8 @@ def preview(fid, text):
         row = _row(conn, fid)
     text = _check(row, text)
     _, created, _, _, role, city, _, _, _, _ = row
-    lines = [f"Preview of feedback {fid}:", "", safe(text), ""]
+    original = row[3]
+    lines = [f"Preview of feedback {fid}:", "", f"Original: {safe(original)}", f"Publishing: {safe(text)}", ""]
     lines += [f"{lang}: {credit(role, city, created, lang)}" for lang in LANGS]
     lines += ["", "Once published, it can't be withdrawn by the writer.",
               f"To publish exactly this text, repeat the command with: --confirm {confirm_code(fid, text)}"]
@@ -134,22 +151,26 @@ def approved(limit=6):
 
 def unpublish(fid):
     with closing(feedback.connect()) as conn, conn:
-        conn.execute("UPDATE feedback SET status = 'new', approved_text = NULL, approved_at = NULL WHERE id = ?",
-                     (fid,))
+        cur = conn.execute("UPDATE feedback SET status = 'new', approved_text = NULL, approved_at = NULL "
+                           "WHERE id = ?", (fid,))
+        if cur.rowcount == 0:
+            raise ValueError(f"No feedback with id {fid}.")
 
 
 def delete(fid):
     with closing(feedback.connect()) as conn, conn:
-        conn.execute("DELETE FROM feedback WHERE id = ?", (fid,))
+        cur = conn.execute("DELETE FROM feedback WHERE id = ?", (fid,))
+        if cur.rowcount == 0:
+            raise ValueError(f"No feedback with id {fid}.")
 
 
 def export():
-    """Approved testimonials as JSON, without emails or anything else private."""
+    """Approved testimonials as plain text, each with its credit in its own language, never with an email."""
     with closing(feedback.connect()) as conn:
-        rows = conn.execute("SELECT id, approved_text, lang, role, city, created, approved_at FROM feedback "
-                            "WHERE status = 'approved' ORDER BY approved_at DESC, id DESC")
-        keys = ("id", "text", "lang", "role", "city", "created", "approved_at")
-        return json.dumps([dict(zip(keys, r)) for r in rows], ensure_ascii=False, indent=1)
+        rows = conn.execute("SELECT approved_text, lang, role, city, created FROM feedback "
+                            "WHERE status = 'approved' ORDER BY approved_at DESC, id DESC").fetchall()
+    return "\n\n".join(f"{safe(text)}\n{safe(credit(role, city, created, lang))}"
+                        for text, lang, role, city, created in rows)
 
 
 def _list(days):
@@ -183,6 +204,9 @@ def main(argv):
         sub.add_parser(name).add_argument("id", type=int)
     sub.add_parser("export")
     args = ap.parse_args(argv)
+    if not Path(args.db).is_file():
+        print(f"Refused: no database at {args.db}.", file=sys.stderr)
+        return 1
     config.PROBLEM_REPORTS_DB_PATH = Path(args.db)
 
     try:
