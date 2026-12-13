@@ -79,7 +79,7 @@ def validate(form):
         consent = bool(form.get("consent"))
         over13 = bool(form.get("over13"))
         if consent and not over13:
-            errors.append("To let us publish your words, please confirm you are 13 or older.")
+            errors.append("To let us publish your words, please confirm you're 13 or older — or untick the publishing box to send them privately.")
 
     fields = {"kind": kind, "page": page, "message": message, "role": role, "contact": contact,
               "city": city, "consent": consent, "over13": over13}
