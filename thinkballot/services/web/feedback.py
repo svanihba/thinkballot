@@ -8,6 +8,7 @@ import re
 import sqlite3
 import threading
 import unicodedata
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
 from . import reports
@@ -86,28 +87,39 @@ def validate(form):
 
 
 def save(fields, lang, now=None):
-    """Return the new row id, or None when the same message was already saved in the last 10 minutes."""
-    now = now or datetime.now(timezone.utc)
-    with _lock, connect() as conn:
-        since = (now - timedelta(minutes=DUPLICATE_MINUTES)).isoformat(timespec="seconds")
-        if conn.execute("SELECT 1 FROM feedback WHERE kind = ? AND message = ? AND contact = ? AND created >= ? "
-                        "AND created <= ?", (fields["kind"], fields["message"], fields["contact"], since,
-                                             now.isoformat(timespec="seconds"))).fetchone():
-            return None
-        cur = conn.execute(
-            "INSERT INTO feedback (created, kind, page, message, role, contact, lang, consent, over13, city) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (now.isoformat(timespec="seconds"), fields["kind"], fields["page"], fields["message"],
-             fields["role"], fields["contact"], lang, int(fields["consent"]), int(fields["over13"]),
-             fields["city"]))
-        return cur.lastrowid
+    """Return the new row id, or None when the same kind, message and language was already saved in the last
+    10 minutes. The check and the insert are one transaction, so two server processes can't both save a double click."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    stamp = now.isoformat(timespec="seconds")
+    since = (now - timedelta(minutes=DUPLICATE_MINUTES)).isoformat(timespec="seconds")
+    with _lock, closing(connect()) as conn:
+        conn.isolation_level = None  # we begin and end the transaction ourselves
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if conn.execute("SELECT 1 FROM feedback WHERE kind = ? AND message = ? AND lang = ? "
+                            "AND created >= ? AND created <= ?",
+                            (fields["kind"], fields["message"], lang, since, stamp)).fetchone():
+                conn.execute("ROLLBACK")
+                return None
+            cur = conn.execute(
+                "INSERT INTO feedback (created, kind, page, message, role, contact, lang, consent, over13, city) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (stamp, fields["kind"], fields["page"], fields["message"],
+                 fields["role"], fields["contact"], lang, int(fields["consent"]), int(fields["over13"]),
+                 fields["city"]))
+            conn.execute("COMMIT")
+            return cur.lastrowid
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
 
 
 def add_helped(answer, lang, now=None):
     if answer not in ("yes", "no"):
         raise ValueError("answer must be 'yes' or 'no'")
-    now = now or datetime.now(timezone.utc)
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     day = now.date().isoformat()
-    with _lock, connect() as conn:
+    with _lock, closing(connect()) as conn, conn:
         conn.execute("INSERT OR IGNORE INTO helped (day, lang) VALUES (?, ?)", (day, lang))
         conn.execute(f"UPDATE helped SET {answer} = {answer} + 1 WHERE day = ? AND lang = ?", (day, lang))

@@ -3,6 +3,8 @@
 import os
 import sqlite3
 import stat
+import threading
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -23,7 +25,7 @@ def good(**over):
 
 
 def rows(sql="SELECT * FROM feedback ORDER BY id"):
-    with sqlite3.connect(config.PROBLEM_REPORTS_DB_PATH) as conn:
+    with closing(sqlite3.connect(config.PROBLEM_REPORTS_DB_PATH)) as conn:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute(sql)]
 
@@ -119,3 +121,40 @@ def test_helped_counts_only():
 def test_file_is_private():
     feedback.connect().close()
     assert stat.S_IMODE(os.stat(config.PROBLEM_REPORTS_DB_PATH).st_mode) == 0o600
+
+
+def test_duplicate_key_is_kind_message_lang():
+    fields, _ = feedback.validate(good())
+    t = datetime.now(timezone.utc)
+    assert isinstance(feedback.save(fields, "en", t), int)
+    assert isinstance(feedback.save(fields, "es", t), int)  # other language
+    assert isinstance(feedback.save(dict(fields, kind="complaint"), "en", t), int)  # other kind
+    assert feedback.save(dict(fields, contact="a@b.co"), "en", t + timedelta(minutes=1)) is None  # contact ignored
+    assert len(rows()) == 3
+
+
+def test_duplicate_check_holds_across_connections():
+    """A second process holding the write lock while it inserts the same row must make save() see it."""
+    fields, _ = feedback.validate(good())
+    t = datetime.now(timezone.utc)
+    feedback.connect().close()
+    holding, release = threading.Event(), threading.Event()
+
+    def other_process():
+        conn = sqlite3.connect(config.PROBLEM_REPORTS_DB_PATH, isolation_level=None)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("INSERT INTO feedback (created, kind, page, message, role, contact, lang, consent, over13, "
+                     "city) VALUES (?, 'idea', '', ?, 'none', '', 'en', 0, 0, '')",
+                     (t.isoformat(timespec="seconds"), fields["message"]))
+        holding.set()
+        release.wait(5)
+        conn.execute("COMMIT")
+        conn.close()
+
+    th = threading.Thread(target=other_process)
+    th.start()
+    holding.wait(5)
+    threading.Timer(0.3, release.set).start()
+    assert feedback.save(fields, "en", t) is None
+    th.join()
+    assert len(rows()) == 1
