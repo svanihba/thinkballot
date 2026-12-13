@@ -18,6 +18,9 @@ from pathlib import Path
 
 from markupsafe import Markup
 
+SPANISH_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+                  "noviembre", "diciembre"]
+
 LANGS = {
     "en": {"html": "en", "name": "English", "short": "EN", "og": "en_US", "hreflang": "en"},
     "es": {"html": "es", "name": "Español", "short": "ES", "og": "es_US", "hreflang": "es"},

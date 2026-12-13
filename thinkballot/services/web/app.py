@@ -13,6 +13,7 @@ from ... import config, ratelimit
 from ...servicekit import ServiceClient, ServiceError
 from ...suggested import SUGGESTED_QUESTIONS
 from . import analytics, i18n, reports
+from .i18n import SPANISH_MONTHS
 
 SAMPLE_ZIP = "94087"
 MEASURE_ID_RE = re.compile(r"^(prop|local)-[a-z0-9-]{1,24}$")
@@ -36,8 +37,6 @@ FIELD_HEADINGS = {
 
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
-SPANISH_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-                  "noviembre", "diciembre"]
 POLLS_CLOSE = dt.time(20, 0)  # 8 p.m. Pacific on election day
 
 
