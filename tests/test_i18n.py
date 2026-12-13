@@ -298,3 +298,17 @@ def test_account_pages_are_english_only(with_translations):
 def test_no_language_cookie(with_translations):
     resp = requests.get(with_translations + "/zh/ballot")
     assert "lang" not in resp.headers.get("Set-Cookie", "").lower()
+
+
+@pytest.mark.parametrize("lang", ["es", "zh"])
+def test_feedback_validation_errors_are_translated(lang):
+    """feedback.validate returns English text that the page passes through _(error); the template scan can't see it."""
+    from thinkballot.services.web import feedback
+    base = {"kind": "idea", "message": "x" * 20}
+    cases = [{"kind": "bogus"}, {"role": "bogus"}, {"message": "short"}, {"message": "x" * 1501},
+             {"kind": "kind_words", "message": "x" * 501}, {"contact": "nope"},
+             {"kind": "kind_words", "city": "1x"}, {"kind": "kind_words", "consent": "on"}]
+    errors = {feedback.validate({**base, **c})[1] for c in cases}
+    assert None not in errors and len(errors) == len(cases)
+    missing = sorted(e for e in errors if not i18n.CATALOGS[lang].get(e))
+    assert not missing, missing
