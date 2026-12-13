@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _a("About") }} · ThinkBallot{% endblock %}
+{% from "_testimonial.html" import testimonial %}
+{% block robots_extra %}<meta name="robots" content="noarchive">{% endblock %}
 {% block main %}
 <div class="eyebrow">{{ _("About") }}</div>
 <h1>{{ _("What ThinkBallot is") }}</h1>
@@ -8,4 +10,10 @@
 <p>{{ _("ThinkBallot gives each proposition one page: what a YES vote and a NO vote do, the official arguments for and against side by side, and the cost, each linked to its official source. Every page has a link you can share when the conversation starts.") }}</p>
 <p>{{ _("ThinkBallot was made in Sunnyvale, California. It never tells you how to vote: that's your call.") }}</p>
 {% if lang != "en" %}<p class="hint lang-note">{{ _("The Spanish and Chinese pages use the Secretary of State's official translations of the voter guide for every official text that has one. ThinkBallot translates only its own interface text.") }}</p>{% endif %}
+{% if testimonials %}
+<section class="testimonials" data-nosnippet>
+<h2>{{ _("What people say") }}</h2>
+{% for t in testimonials %}{{ testimonial(t.text, t.credit, t.lang) }}
+{% endfor %}</section>
+{% endif %}
 {% endblock %}

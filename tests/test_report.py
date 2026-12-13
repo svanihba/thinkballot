@@ -197,7 +197,7 @@ def test_old_reports_are_deleted_even_without_new_ones(fresh):
 
 def test_report_page_is_not_indexed_and_has_no_link_to_itself(fresh, monkeypatch):
     monkeypatch.setattr(config, "IS_PRODUCTION", True)
-    assert 'name="robots"' not in requests.get(fresh + "/about").text
+    assert "noindex" not in requests.get(fresh + "/about").text  # About is indexed (it only adds noarchive)
     _, page, _ = form(fresh, "/report")
     assert 'name="robots" content="noindex"' in page.text
     assert 'data-track="report-error"' not in page.text

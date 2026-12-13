@@ -578,7 +578,13 @@ def create_app():
 
     @app.get("/about")
     def about():
-        return render_template("about.html")
+        try:
+            items = testimonials.approved(6)
+        except sqlite3.Error:
+            items = []
+        for t in items:
+            t["credit"] = testimonials.credit(t["role"], t["city"], t["created"], g.lang)
+        return render_template("about.html", testimonials=items)
 
     @app.route("/report", methods=["GET", "POST"])
     def report_page():

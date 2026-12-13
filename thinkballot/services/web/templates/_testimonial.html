@@ -1,1 +1,1 @@
-{% macro testimonial(text, credit, lang) %}<figure class="testimonial" lang="{{ lang }}"><blockquote>{{ text }}</blockquote><figcaption>{{ credit }}</figcaption></figure>{% endmacro %}
+{% macro testimonial(text, credit, lang) %}<figure class="testimonial"><blockquote lang="{{ lang }}">{% for line in text.replace("\r", "").split("\n") %}{% if not loop.first %}<br>{% endif %}{{ line }}{% endfor %}</blockquote><figcaption>{{ credit }}</figcaption></figure>{% endmacro %}

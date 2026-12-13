@@ -221,3 +221,84 @@ def test_spanish_confirm_saves_the_language(fresh):
     s, _, csrf = form(fresh, "/es/feedback")
     r = post(s, fresh, csrf, "confirm", path="/es/feedback")
     assert r.status_code == 200 and rows()[0]["lang"] == "es"
+
+
+# ---- About page: What people say ----
+
+def publish(text, role="first_time", city="San Jose", lang="en", consent=1, approve=True):
+    from thinkballot.services.web import testimonials
+    fid = feedback.save({"kind": "kind_words", "page": "", "message": text, "role": role, "contact": "",
+                         "consent": consent, "over13": 1, "city": city}, lang)
+    if approve:
+        testimonials.approve(fid, None, testimonials.confirm_code(fid, text))
+    return fid
+
+
+def test_about_shows_only_approved(fresh):
+    publish("Approved words about Prop 3.")
+    publish("Waiting words not yet approved.", approve=False)
+    html = requests.get(fresh + "/about").text
+    assert html.count("<blockquote") == 1 and "Approved words" in html and "Waiting words" not in html
+    assert "What people say" in html and re.search(r"<section[^>]*data-nosnippet", html)
+
+
+def test_about_hides_section_when_none(fresh):
+    publish("Waiting words not yet approved.", approve=False)
+    html = requests.get(fresh + "/about").text
+    assert "What people say" not in html and "data-nosnippet" not in html
+
+
+def test_about_credit_in_page_language(fresh):
+    publish("This explained it well enough for me.", lang="en")
+    html = requests.get(fresh + "/zh/about").text
+    assert "首次投票者" in html
+    assert '<blockquote lang="en">This explained it well enough for me.</blockquote>' in html
+    assert "What people say" not in html and "人們怎麼說" in html
+
+
+def test_credit_is_outside_the_lang_marked_element(fresh):
+    publish("This explained it well enough for me.", lang="en")
+    html = requests.get(fresh + "/es/about").text
+    fig = re.search(r'<figure class="testimonial">.*?</figure>', html, re.S).group(0)
+    assert '<figure class="testimonial">' in fig and "lang=" not in fig.split("<blockquote")[0]
+    quote = re.search(r'<blockquote lang="en">.*?</blockquote>', fig, re.S).group(0)
+    assert "Votante por primera vez" not in quote
+    assert "<figcaption>— Votante por primera vez" in fig
+
+
+def test_about_line_breaks_show_as_br(fresh):
+    publish("First line of thanks.\nSecond line <b>of</b> thanks.")
+    html = requests.get(fresh + "/about").text
+    assert "First line of thanks.<br>Second line &lt;b&gt;of&lt;/b&gt; thanks." in html
+
+
+def test_about_escapes_testimonial_html(fresh):
+    publish("<img src=x onerror=alert(1)> thanks")
+    html = requests.get(fresh + "/about").text
+    assert "<img src=x" not in html and "&lt;img src=x onerror=alert(1)&gt;" in html
+
+
+def test_about_survives_broken_file(fresh, monkeypatch):
+    from thinkballot.services.web import testimonials
+
+    def boom(limit=6):
+        raise sqlite3.OperationalError("disk I/O error")
+    monkeypatch.setattr(testimonials, "approved", boom)
+    r = requests.get(fresh + "/about")
+    assert r.status_code == 200 and "What people say" not in r.text and "What ThinkBallot is" in r.text
+
+
+def test_about_noarchive_and_nosnippet(fresh):
+    publish("Kind words that are published.")
+    html = requests.get(fresh + "/about").text
+    assert '<meta name="robots" content="noarchive">' in html
+    assert re.search(r"<section[^>]*data-nosnippet", html)
+    assert "noarchive" not in requests.get(fresh + "/").text
+
+
+def test_about_shows_at_most_six_newest(fresh):
+    for i in range(8):
+        publish(f"Testimonial number {i} is here.")
+    html = requests.get(fresh + "/about").text
+    assert html.count("<blockquote") == 6
+    assert "number 7 " in html and "number 2 " in html and "number 1 " not in html and "number 0 " not in html
