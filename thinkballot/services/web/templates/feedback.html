@@ -23,6 +23,7 @@
     <dt>{{ _("Who you are") }}</dt><dd>{{ role_labels[f.role] }}</dd>
     {% if f.kind == "kind_words" %}<dt>{{ _("Your city") }}</dt><dd>{{ f.city or "-" }}</dd>{% endif %}
     <dt>{{ _("Email") }}</dt><dd>{{ f.contact or _("(none)") }}</dd>
+    {% if f.kind == "kind_words" %}<dt>{{ _("Publishing") }}</dt><dd>{% if credit %}{{ _("These words may be published, as shown below.") }}{% else %}{{ _("These words stay private.") }}{% endif %}</dd>{% endif %}
     <dt>{{ _("Your message") }}</dt><dd class="msg">{{ f.message }}</dd>
   </dl>
   {% if credit %}
@@ -63,7 +64,7 @@
     <select name="role" data-track="feedback-role">
       {% for r, label in role_labels.items() %}<option value="{{ r }}"{% if f.role == r %} selected{% endif %}>{{ label }}</option>
       {% endfor %}</select></label>
-  <label>{{ _("Your email, if you'd like a reply") }} <span class="hint">({{ _("optional") }})</span>
+  <label>{{ _("Your email, if you'd like a reply") }} <span class="hint">({{ _("optional; kept with your message") }})</span>
     <input type="email" name="contact" value="{{ f.contact }}" maxlength="200" autocomplete="email"></label>
   <fieldset class="consent"><legend>{{ _("Only if you chose Kind words") }}</legend>
     <p class="hint">{{ _("These two boxes and the city only apply to Kind words. Leave them alone for anything else.") }}</p>

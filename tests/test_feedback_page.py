@@ -112,9 +112,40 @@ def test_html_is_shown_as_text(fresh):
     s, _, csrf = form(fresh)
     data = {**WORDS, "message": "<script>alert(1)</script> fine text"}
     for step in ("preview", "confirm", "edit"):
-        r = post(s, fresh, csrf, step, data)
-        assert "<script>alert(1)" not in r.text
+        assert "<script>alert(1)" not in post(s, fresh, csrf, step, data).text
     assert "&lt;script&gt;" in post(s, fresh, csrf, "preview", data).text
+    bad = {**WORDS, "city": "<b>x", "page": "<i>y</i>", "kind": "translation", "message": "<u>hello there</u> ok"}
+    r = post(s, fresh, csrf, "preview", bad)
+    assert r.status_code == 200 and "<i>y" not in r.text and "&lt;i&gt;y" not in r.text  # page is dropped
+    r = post(s, fresh, csrf, "preview", {**WORDS, "city": "<b>x"})
+    assert r.status_code == 400 and "<b>x" not in r.text and "&lt;b&gt;x" in r.text
+    r = post(s, fresh, csrf, "edit", {**WORDS, "page": "/prop-a", "kind": "hard", "message": "<u>hello there</u>"})
+    assert "<u>hello" not in r.text and "&lt;u&gt;hello" in r.text
+
+
+def test_preview_says_whether_words_may_be_published(fresh):
+    s, _, csrf = form(fresh)
+    assert "These words may be published" in post(s, fresh, csrf, "preview").text
+    r = post(s, fresh, csrf, "preview", {**WORDS, "consent": "", "over13": ""})
+    assert "These words stay private." in r.text
+
+
+def test_unwritable_storage_keeps_the_text(fresh, tmp_path, monkeypatch):
+    garbage = tmp_path / "garbage.sqlite3"
+    garbage.write_bytes(b"this is not a sqlite database" * 100)
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        for path in (garbage, locked / "sub" / "x.sqlite3"):
+            monkeypatch.setattr(config, "PROBLEM_REPORTS_DB_PATH", path)
+            s, _, csrf = form(fresh)
+            r = post(s, fresh, csrf, "confirm")
+            assert r.status_code == 503 and WORDS["message"] in r.text and "couldn't be saved" in r.text
+            r = s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "yes"}, allow_redirects=False)
+            assert r.status_code == 503 and 'name="robots"' in r.text and r.headers["Cache-Control"] == "no-store"
+    finally:
+        locked.chmod(0o700)
 
 
 def test_without_csrf_refused(fresh):

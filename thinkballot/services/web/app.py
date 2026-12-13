@@ -635,7 +635,8 @@ def create_app():
             kind, path = request.args.get("kind"), (request.args.get("page") or "").strip()
             f = blank_feedback()
             f["kind"] = kind if kind in feedback.KINDS else ""
-            f["page"] = path if reports.PAGE_RE.fullmatch(path[:reports.PAGE_MAX]) else ""
+            path = path[:reports.PAGE_MAX]
+            f["page"] = path if reports.PAGE_RE.fullmatch(path) else ""
             return page(f=f, helped=request.args.get("helped") == "1")
         form = request.form
         step = form.get("step")
@@ -658,7 +659,7 @@ def create_app():
             return page(429, f=f, error=_("Too many messages right now. Please try again in an hour."))
         try:
             feedback.save(f, g.lang)  # None means the same message was just saved: still a success
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             return page(503, f=f, error=_("Your feedback couldn't be saved. Please try again in a minute."))
         analytics.log("feedback", {"kind": f["kind"]})
         return page(sent=True)
@@ -674,7 +675,7 @@ def create_app():
             return page_error(_("Too many answers right now. Please try again in an hour."), 429)
         try:
             feedback.add_helped(answer, g.lang)
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             return page_error(_("Your answer couldn't be saved. Please try again in a minute."), 503)
         analytics.log("helped", {})  # never the answer
         return redirect(lp("/feedback") + "?helped=1", 303)
