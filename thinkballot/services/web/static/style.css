@@ -131,6 +131,16 @@ main:focus { outline: none; }
 }
 .site-nav a:hover { color: var(--ink); border-bottom-color: var(--poppy); }
 .site-nav a.active { color: var(--ink); border-bottom-color: var(--ink); }
+.site-nav a.nav-feedback { border: 1.5px solid var(--poppy); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.site-nav a.nav-feedback:hover { border-color: var(--poppy-deep); }
+.site-nav a.nav-feedback.active { border-color: var(--ink); }
+/* Where links are 44 px tall (tablets, phones) the pill is drawn inside the tap area, so the target stays 44 px. */
+@media (pointer: coarse) and (min-width: 641px), (max-width: 640px) {
+  .site-nav a.nav-feedback { position: relative; border: 0; border-bottom: 0; padding: 0 0.8rem; }
+  .site-nav a.nav-feedback::before { content: ""; position: absolute; inset: 0.4rem 0.1rem; border: 1.5px solid var(--poppy); border-radius: 999px; pointer-events: none; }
+  .site-nav a.nav-feedback:hover::before { border-color: var(--poppy-deep); }
+  .site-nav a.nav-feedback.active::before { border-color: var(--ink); }
+}
 
 /* Touch screens wider than a phone (tablets): same layout, 44 px tall targets. */
 @media (pointer: coarse) and (min-width: 641px) {
@@ -138,6 +148,7 @@ main:focus { outline: none; }
   .brand { min-height: var(--tap); align-items: center; }
   .site-nav { gap: 0.6rem; }
   .site-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: 0 0.3rem; }
+  .site-nav a.nav-feedback { padding: 0 0.7rem; }
 }
 
 /* Phones: the brand on one line, the nav as one full-width row of 44 px targets under it. The row

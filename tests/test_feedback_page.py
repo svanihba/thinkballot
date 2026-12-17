@@ -363,3 +363,20 @@ def test_helped_panel_is_below_the_form(fresh):
     assert 'id="helped"' in page.text
     assert page.text.index('action="/feedback"') < page.text.index('id="helped"')
     assert page.text.index('action="/feedback"') < page.text.index('action="/feedback/helped"')
+
+
+def nav(html):
+    return re.search(r'<nav class="site-nav".*?</nav>', html, re.S).group(0)
+
+
+@pytest.mark.parametrize("prefix", ["", "/es"])
+def test_nav_has_feedback_link(server, prefix):
+    n = nav(requests.get(server + prefix + "/about").text)
+    assert f'href="{prefix}/feedback"' in n and 'data-track="nav-feedback"' in n
+    assert n.index("nav-about") < n.index("nav-feedback")
+    assert "active" not in re.search(r'<a[^>]*nav-feedback[^>]*>', n).group(0)
+
+
+def test_nav_feedback_active_on_feedback_page(server):
+    n = nav(requests.get(server + "/feedback").text)
+    assert re.search(r'<a[^>]*nav-feedback[^>]*class="nav-feedback active"', n)
