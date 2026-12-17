@@ -129,9 +129,9 @@ Once published, it can't be withdrawn.
 Other. In a published credit, "Rather not say" and "Other" are shown as "Reader" (my call: every credit has a
 role; the explicit "Voter" role still shows "Voter"). With no city the credit is "— First-time voter · November 2026".
 
-The "Did it help?" buttons are their own small form at the top (it posts on its own and shows "Thanks" in place);
-the visitor may answer and leave, or go on to the form. Without JavaScript it posts and returns to the page
-with a thank-you line.
+The "Did it help?" buttons are their own small form below the feedback form (it posts on its own and shows "Thanks" in place;
+below, so that answering never wipes what was typed above); the visitor may answer and leave, or go on to the form. Without JavaScript it posts and returns to the page
+with a thank-you line (the redirect ends in `#helped`, so the browser lands on it).
 
 ## How it works
 

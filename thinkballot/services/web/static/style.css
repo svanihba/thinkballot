@@ -152,16 +152,14 @@ main:focus { outline: none; }
 }
 
 /* Phones: the brand on one line, the nav as one full-width row of 44 px targets under it. The row
-   scrolls sideways rather than wrapping if it ever gets longer (sign-in, moderation). */
+   wraps onto a second line when it is too long (it is, at 320 px), so every link stays visible. */
 @media (max-width: 640px) {
   .site-header .inner { padding-top: 0.5rem; padding-bottom: 0; gap: 0; }
   .brand { min-height: var(--tap); align-items: center; }
   .site-nav {
     margin-left: calc(-0.4rem); width: calc(100% + 0.8rem); gap: 0;
-    flex-wrap: nowrap; justify-content: space-between;
-    overflow-x: auto; scrollbar-width: none;
+    flex-wrap: wrap; justify-content: flex-start; column-gap: 0.2rem;
   }
-  .site-nav::-webkit-scrollbar { display: none; }
   .site-nav a {
     display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
     min-height: var(--tap); min-width: var(--tap); padding: 0 0.4rem;
@@ -661,3 +659,5 @@ main a { color: var(--poppy-deep); }
   padding: 0.45rem 16px;
 }
 .test-site a { color: inherit; font-weight: 700; }
+
+#helped { scroll-margin-top: 1rem; }

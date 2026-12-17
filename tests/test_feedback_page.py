@@ -379,4 +379,5 @@ def test_nav_has_feedback_link(server, prefix):
 
 def test_nav_feedback_active_on_feedback_page(server):
     n = nav(requests.get(server + "/feedback").text)
-    assert re.search(r'<a[^>]*nav-feedback[^>]*class="nav-feedback active"', n)
+    tag = re.search(r'<a[^>]*data-track="nav-feedback"[^>]*>', n).group(0)
+    assert "active" in re.search(r'class="([^"]*)"', tag).group(1).split()
