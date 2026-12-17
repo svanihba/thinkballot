@@ -654,6 +654,9 @@ main a { color: var(--poppy-deep); }
 .results-compact .results-status { margin-top: 0.45rem; font-size: 0.7rem; }
 @media (max-width: 640px) {
   .results { padding: 0.8rem; }
+  /* On a phone, label, count and percentage each take their own line on both sides, so YES and NO never
+     wrap differently because one count is wider than the other. */
+  .results-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .results-pair { gap: 0.6rem; }
   .results-num { font-size: 1.1rem; }
   .results-compact .results-num { font-size: 0.95rem; }
