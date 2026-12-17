@@ -24,6 +24,7 @@ from .i18n import PACIFIC, SPANISH_MONTHS
 LANGS = ("en", "es", "zh")
 
 ROLE_NAMES = {
+    "reader": {"en": "Reader", "es": "Lector", "zh": "讀者"},
     "first_time": {"en": "First-time voter", "es": "Votante por primera vez", "zh": "首次投票者"},
     "voter": {"en": "Voter", "es": "Votante", "zh": "選民"},
     "student": {"en": "Student", "es": "Estudiante", "zh": "學生"},
@@ -39,7 +40,7 @@ TOKEN = re.compile(r"[㐀-鿿豈-﫿　-〿＀-￯]|\w+|[^\w\s]")
 
 def credit(role, city, created_iso, lang):
     """The line shown under a published testimonial. The month is the month of `created` in Pacific time."""
-    names = ROLE_NAMES.get(role) or ROLE_NAMES["voter"]  # "none", "other" and anything unknown show as Voter
+    names = ROLE_NAMES.get(role) or ROLE_NAMES["reader"]  # "none", "other" and anything unknown show as Reader
     p = datetime.fromisoformat(created_iso).astimezone(PACIFIC)
     if lang == "es":
         month = f"{SPANISH_MONTHS[p.month - 1]} de {p.year}"

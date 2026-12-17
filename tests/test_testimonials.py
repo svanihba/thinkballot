@@ -42,10 +42,16 @@ def test_credit_without_city():
     assert testimonials.credit("first_time", "", CREATED, "zh") == "— 首次投票者 · 2026年11月"
 
 
-@pytest.mark.parametrize("role", ["none", "other"])
-def test_none_and_other_show_as_voter(role):
-    assert testimonials.credit(role, "", CREATED, "en") == "— Voter · November 2026"
-    assert testimonials.credit(role, "", CREATED, "zh") == "— 選民 · 2026年11月"
+@pytest.mark.parametrize("role", ["none", "other", "mystery"])
+def test_none_other_and_unknown_show_as_reader(role):
+    assert testimonials.credit(role, "", CREATED, "en") == "— Reader · November 2026"
+    assert testimonials.credit(role, "", CREATED, "es") == "— Lector · noviembre de 2026"
+    assert testimonials.credit(role, "", CREATED, "zh") == "— 讀者 · 2026年11月"
+
+
+def test_explicit_voter_role_shows_voter():
+    assert testimonials.credit("voter", "", CREATED, "en") == "— Voter · November 2026"
+    assert testimonials.credit("voter", "", CREATED, "zh") == "— 選民 · 2026年11月"
 
 
 def test_credit_month_is_pacific():
