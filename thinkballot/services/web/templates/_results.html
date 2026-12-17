@@ -1,3 +1,11 @@
+{# Where certified results come from: the Statement of Vote (the results service's source_page). #}
+{% macro sov_source(res) %}{{ _("Certified results, from the Secretary of State's <a href='{url}' target='_blank' rel='noopener'>Statement of Vote</a>.", url=res.source_page) }}{% endmacro %}
+
+{# After certification, one line in place of the voting and counting text (My ballot, proposition pages, home). #}
+{% macro election_over_line(res) %}
+<p class="notice calm election-over">{{ _("This election is over. The Secretary of State <a href='{url}' target='_blank' rel='noopener'>certified the results</a> on {date}.", url=res.certification_url, date=res.certified_on|long_date) }}</p>
+{% endmacro %}
+
 {# Official results for one proposition. YES and NO always get the same markup, order and style.
    r: one measure's results; res: the whole results response (status, time, source). Shows nothing
    when there are no results. #}
@@ -7,6 +15,8 @@
 {% set certified = res.status == "certified" %}
 {% if compact %}<div class="results results-compact">{% else %}<section class="results" aria-label="{{ _a('Certified results') if certified else _a('Unofficial results') }}">{% endif %}
   {% if not compact %}<div class="eyebrow results-title">{{ _("Certified results") if certified else _("Unofficial results") }}</div>{% endif %}
+  {# The Statement of Vote's outcome. Passed and Failed get the same markup and style: only the word differs. #}
+  {% if r.outcome in ("passed", "failed") %}<div class="outcome">{{ _("Passed") if r.outcome == "passed" else _("Failed") }}</div>{% endif %}
   <div class="results-pair">
     {% for side, votes, pct, bar in [(_a("YES"), r.yes_votes, r.yes_percent, r.yes_bar), (_a("NO"), r.no_votes, r.no_percent, r.no_bar)] %}
     <div class="results-side">
@@ -17,8 +27,9 @@
     {% endfor %}
   </div>
   <p class="results-status">{% if res.preview %}<strong>{{ _("Preview with test data, not real results.") }}</strong> {% endif %}
-    {% if certified %}{{ _('Certified results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=res|results_time, url=res.source_page, source=_a(res.source_name)) }}{% else %}{{ _('Unofficial results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=res|results_time, url=res.source_page, source=_a(res.source_name)) }}{% endif %}{% if res.reporting and not compact %}
+    {% if election_over(res) %}{{ sov_source(res) }}{% elif certified %}{{ _('Certified results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=res|results_time, url=res.source_page, source=_a(res.source_name)) }}{% else %}{{ _('Unofficial results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=res|results_time, url=res.source_page, source=_a(res.source_name)) }}{% endif %}{% if res.reporting and not compact %}
     {% if lang == "en" %}{{ res.reporting.text }}.{% else %}{{ _("{pct}% ({done} of {total}) precincts reporting.", pct=res.reporting.percent, done="{:,}".format(res.reporting.precincts), total="{:,}".format(res.reporting.precincts_total)) }}{% endif %}{% endif %}{% if res.status != "certified" and not compact %} {{ _("Counting continues after election day; totals change until the results are certified.") }}{% endif %}</p>
 {% if compact %}</div>{% else %}</section>{% endif %}
 {% endif %}
 {% endmacro %}
+

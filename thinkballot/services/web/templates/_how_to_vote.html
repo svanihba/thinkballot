@@ -2,7 +2,11 @@
    return 200: the Spanish pages under sos.ca.gov/es/, the Chinese "Voting in California" page);
    the lookup tools (registration status, ballot tracking, voting locations) have one address. #}
 {% set sos = "https://www.sos.ca.gov/es" if lang == "es" else "https://www.sos.ca.gov" %}
-{% if after_polls %}
+{% if election_over(results) %}
+{# After certification (the Statement of Vote is served): one line instead of the box. #}
+{% from "_results.html" import election_over_line with context %}
+{{ election_over_line(results) }}
+{% elif after_polls %}
 {# After the polls close (8 p.m. Pacific): what happens to ballots now. Mail ballots postmarked by election day
    count if they arrive within 7 days (Elections Code 3020); the Secretary of State certifies on the 38th day. #}
 {# Certified: the results service's own status when there are results (as the results box shows), so the

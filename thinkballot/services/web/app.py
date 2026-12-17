@@ -76,6 +76,15 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
 
 
+def long_date(lang, day):
+    """"November 3, 2026" in lang: "3 de noviembre de 2026", "2026年11月3日"."""
+    if lang == "es":
+        return f"{day.day} de {SPANISH_MONTHS[day.month - 1]} de {day.year}"
+    if lang == "zh":
+        return f"{day.year}年{day.month}月{day.day}日"
+    return f"{day:%B} {day.day}, {day.year}"
+
+
 def create_app():
     app = Flask(__name__)
     app.wsgi_app = i18n.LanguagePrefix(app.wsgi_app)  # /es/... and /zh/... serve the same views
@@ -178,12 +187,27 @@ def create_app():
         """A data label (election name, topic) in the page's language; always escaped."""
         return i18n.data_label(lang(), text)
 
+    def election_over(res):
+        """True once the results service serves the certified Statement of Vote: the pages then read as a
+        record of the election. The switch for every after-certification change."""
+        return bool(res and res.get("available") and res.get("status") == "certified"
+                    and res.get("certified_on") and res.get("certification_url"))
+
     # Also as Jinja globals, so macros imported without the page context (e.g. _results.html) have them.
-    app.jinja_env.globals.update({"_": _, "_a": T, "_d": _d, "lp": lp, "page_lang": lang})
+    app.jinja_env.globals.update({"_": _, "_a": T, "_d": _d, "lp": lp, "page_lang": lang,
+                                  "election_over": election_over})
+
+    @app.template_filter("long_date")
+    def long_date_filter(day):
+        """A date ("2026-11-03" or a date) written out in the page's language."""
+        return long_date(lang(), dt.date.fromisoformat(day) if isinstance(day, str) else day)
 
     @app.template_filter("results_time")
     def results_time(res):
-        """When results were last updated, in the page's language (English: the results service's own text)."""
+        """When results were last updated, in the page's language (English: the results service's own text).
+        Certified results carry a date, not a time."""
+        if res.get("status") == "certified" and res.get("as_of"):
+            return long_date(lang(), dt.datetime.fromisoformat(res["as_of"]).astimezone(PACIFIC).date())
         if lang() == i18n.DEFAULT or not res.get("as_of"):
             return res.get("as_of_text", "")
         p = dt.datetime.fromisoformat(res["as_of"]).astimezone(PACIFIC)
@@ -297,7 +321,8 @@ def create_app():
             zone = community.get(f"/measures/{measure_id}", viewer=u["id"] if u else None)
         except ServiceError:
             zone = None  # the official card still works if the community service is down
-        results = load_results() if measure["level"] == "state" else None
+        # Local pages use the results only to know the election is over (no local results in our data).
+        results = load_results()
         return render_template("measure.html", election=election, m=measure, sources=sources, chip=chip,
                                zone=zone, results=results)
 

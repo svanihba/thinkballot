@@ -1,18 +1,14 @@
 {% extends "base.html" %}
-{% from "_results.html" import results_block with context %}
-{% block main %}
-<section class="hero">
-  <div class="eyebrow">{{ _d(election.name) }}</div>
-  <h1>{{ _("Your ballot in plain English. <em>Both sides, equally.</em>") }}</h1>
-  <p class="lede">{{ _("ThinkBallot turns a 100-page voter guide into a link you can trust: plain English, both sides equally, straight from the official source. {count} statewide propositions, explained. We never tell you how to vote.", count=count) }}</p>
-
+{% from "_results.html" import results_block, election_over_line, sov_source with context %}
+{# The ZIP lookup; button: its label. #}
+{% macro zip_box(button) %}
   <form class="zip-form" method="post" action="{{ lp('/ballot') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="text" name="zip" placeholder="{{ _a('California ZIP code') }}" aria-label="{{ _a('Your California ZIP code') }}"
       inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" enterkeyhint="go"
       title="{{ _a('5 digits, like 94087') }}" list="zip-list" data-zips="{{ lp('/api/zips') }}" required>
     <datalist id="zip-list"></datalist>
-    <button class="btn" type="submit" data-track="zip-submit">{{ _("See my ballot") }}</button>
+    <button class="btn" type="submit" data-track="zip-submit">{{ button }}</button>
   </form>
   <form method="post" action="{{ lp('/ballot') }}" class="sample-form">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -21,7 +17,25 @@
     <button class="linklike" type="submit" data-track="zip-sample">{{ _("Try a sample ZIP code: {zip}", zip=sample_zip) }}</button>
   </form>
   <p class="hint">{{ _("We use your ZIP code to find your likely districts. Unless your browser sends Global Privacy Control or Do Not Track, it is kept for 60 days for site statistics, never linked to an account.") }}</p>
+{% endmacro %}
+{% block main %}
+{% set over = election_over(results) %}
+{% if over %}
+{# After certification: a record of the election. The heading, then the certified results, then the ZIP lookup. #}
+<section class="hero hero-record">
+  <div class="eyebrow">{{ _d(election.name) }}</div>
+  <h1>{% if election.date %}{{ _("What California decided on {date}", date=election.date|long_date) }}{% else %}{{ _("What California decided") }}{% endif %}</h1>
+  {{ election_over_line(results) }}
 </section>
+{% else %}
+<section class="hero">
+  <div class="eyebrow">{{ _d(election.name) }}</div>
+  <h1>{{ _("Your ballot in plain English. <em>Both sides, equally.</em>") }}</h1>
+  <p class="lede">{{ _("ThinkBallot turns a 100-page voter guide into a link you can trust: plain English, both sides equally, straight from the official source. {count} statewide propositions, explained. We never tell you how to vote.", count=count) }}</p>
+
+{{ zip_box(_("See my ballot")) }}
+</section>
+{% endif %}
 
 {% if results and results.available %}
 {# Results first after election night: every statewide proposition in official order, YES and NO alike. #}
@@ -29,7 +43,7 @@
   <div class="section-head"><span class="sec-num">{{ _("STATEWIDE") }}</span><h2 id="home-results-h">{{ _("Certified results") if results.status == "certified" else _("Unofficial results") }}</h2></div>
   {# One status line for the whole list (the same text each card would repeat). #}
   <p class="hint home-results-status">{% if results.preview %}<strong>{{ _("Preview with test data, not real results.") }}</strong> {% endif %}
-    {% if results.status == "certified" %}{{ _('Certified results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=results|results_time, url=results.source_page, source=_a(results.source_name)) }}{% else %}{{ _('Unofficial results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=results|results_time, url=results.source_page, source=_a(results.source_name)) }} {{ _("Counting continues after election day; totals change until the results are certified.") }}{% endif %}{% if results.reporting %}
+    {% if over %}{{ sov_source(results) }}{% elif results.status == "certified" %}{{ _('Certified results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=results|results_time, url=results.source_page, source=_a(results.source_name)) }}{% else %}{{ _('Unofficial results as of {time}, from the <a href="{url}" target="_blank" rel="noopener">{source}</a>.', time=results|results_time, url=results.source_page, source=_a(results.source_name)) }} {{ _("Counting continues after election day; totals change until the results are certified.") }}{% endif %}{% if results.reporting %}
     {% if lang == "en" %}{{ results.reporting.text }}.{% else %}{{ _("{pct}% ({done} of {total}) precincts reporting.", pct=results.reporting.percent, done="{:,}".format(results.reporting.precincts), total="{:,}".format(results.reporting.precincts_total)) }}{% endif %}{% endif %}</p>
   <ul class="home-results-list">
     {% for m in measures %}
@@ -37,6 +51,13 @@
       {% if results.measures.get(m.number) %}{{ results_block(results.measures.get(m.number), results, compact=True) }}{% else %}<p class="hint">{{ _("No results reported yet.") }}</p>{% endif %}</li>
     {% endfor %}
   </ul>
+</section>
+{% endif %}
+
+{% if over %}
+<section class="home-zip" aria-labelledby="home-zip-h">
+  <h2 id="home-zip-h">{{ _("See the measures that were on your ballot") }}</h2>
+{{ zip_box(_("See the measures")) }}
 </section>
 {% endif %}
 
@@ -50,5 +71,5 @@
 </div>
 {% if lang != "en" %}<p class="hint lang-note">{{ _("Official text on these pages comes from the Secretary of State's official translation of the voter guide.") }}</p>{% endif %}
 
-{% include "_how_to_vote.html" %}
+{% if not over %}{% include "_how_to_vote.html" %}{% endif %}{# after certification, the line is in the heading #}
 {% endblock %}

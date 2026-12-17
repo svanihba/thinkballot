@@ -365,6 +365,15 @@
   "No results reported yet.": "Aún no hay resultados.",
   "What people say": "Lo que dice la gente",
   "Feedback you send is kept until we delete it, with any email you give, and is never shown on the site or shared. If you send kind words and let us publish them, we may show them on this site and in material about ThinkBallot, credited only by the role and city you chose and the month, never with your email. Once published, they can't be withdrawn.": "Los comentarios que envías se guardan hasta que los eliminemos, junto con el correo electrónico que des, y nunca se muestran en el sitio ni se comparten. Si envías palabras amables y nos permites publicarlas, podemos mostrarlas en este sitio y en material sobre ThinkBallot, con crédito solo por la función y la ciudad que elegiste y el mes, nunca con tu correo electrónico. Una vez publicadas, no se pueden retirar.",
-  "Feedback, and any email you give, is kept until we delete it and never shown on the site. Kind words you let us publish are shown without your email; once published, they can't be withdrawn.": "Los comentarios, y cualquier correo electrónico que des, se guardan hasta que los eliminemos y nunca se muestran en el sitio. Las palabras amables que nos dejes publicar se muestran sin tu correo electrónico; una vez publicadas, no se pueden retirar."
+  "Feedback, and any email you give, is kept until we delete it and never shown on the site. Kind words you let us publish are shown without your email; once published, they can't be withdrawn.": "Los comentarios, y cualquier correo electrónico que des, se guardan hasta que los eliminemos y nunca se muestran en el sitio. Las palabras amables que nos dejes publicar se muestran sin tu correo electrónico; una vez publicadas, no se pueden retirar.",
+  "Passed": "Aprobada",
+  "Failed": "Rechazada",
+  "Certified results, from the Secretary of State's <a href='{url}' target='_blank' rel='noopener'>Statement of Vote</a>.": "Resultados certificados, de la <a href='{url}' target='_blank' rel='noopener'>Declaración del Voto</a> de la Secretaría de Estado.",
+  "This election is over. The Secretary of State <a href='{url}' target='_blank' rel='noopener'>certified the results</a> on {date}.": "Esta elección terminó. La Secretaría de Estado <a href='{url}' target='_blank' rel='noopener'>certificó los resultados</a> el {date}.",
+  "What California decided on {date}": "Lo que decidió California el {date}",
+  "What California decided": "Lo que decidió California",
+  "See the measures that were on your ballot": "Consulta las medidas que estuvieron en tu boleta",
+  "See the measures": "Ver las medidas",
+  "Results for local measures come from the county.": "Los resultados de las medidas locales los publica el condado."
  }
 }

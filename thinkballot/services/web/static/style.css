@@ -223,6 +223,11 @@ h2 {
 .hero { padding: 3.5rem 0 2.5rem; border-bottom: 1px solid var(--line); }
 .hero h1 { max-width: 44rem; }
 .hero h1 em { font-style: italic; color: var(--poppy-deep); }
+/* After certification: the heading, the one line, then results; the ZIP lookup follows them. */
+.hero-record .election-over { max-width: 46rem; margin-bottom: 0; }
+.home-zip { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 0.5rem; }
+.home-zip h2 { font-family: var(--serif); font-size: 1.35rem; margin: 1.6rem 0 0; }
+.home-zip .zip-form { margin-top: 1rem; }
 
 .zip-form {
   margin-top: 2rem;
@@ -623,6 +628,9 @@ main a { color: var(--poppy-deep); }
 /* Official results. YES and NO share every rule below: same size, order, colour and bar. */
 .results { border: 1.5px solid var(--ink); background: #fffdf8; padding: 1rem 1.1rem; margin: 1.2rem 0; }
 .results-title { margin-bottom: 0.6rem; }
+/* The certified outcome: one rule for Passed and Failed alike (same size, weight, colour and place). */
+.outcome { font-family: var(--serif); font-size: 1.15rem; font-weight: 600; color: var(--ink); margin: 0 0 0.5rem; }
+.results-compact .outcome { font-size: 1rem; margin-bottom: 0.35rem; }
 .results-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .results-side { min-width: 0; }
 .results-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; }

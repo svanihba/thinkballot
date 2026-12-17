@@ -22,11 +22,13 @@
   {% endif %}
 {% endif %}
 
+{% if not election_over(results) %}
 <div class="progress" data-total="{{ measures|length }}">
   <div class="progress-text">{{ _('<span id="read-count">0</span> of {total} propositions read', total=measures|length) }}</div>
   <div class="progress-bar" role="progressbar" aria-label="{{ _a('Propositions read') }}" aria-valuemin="0" aria-valuemax="{{ measures|length }}" aria-valuenow="0"><span id="read-bar"></span></div>
   <div class="ready" id="ballot-ready" hidden>{{ _("Ballot ready ✓ You've read every proposition.") }}</div>
 </div>
+{% endif %}
 
 {% include "_how_to_vote.html" %}
 
