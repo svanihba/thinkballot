@@ -5,6 +5,11 @@ attempt is more than five minutes old (one worker claims the attempt in SQLite, 
 the stored copy at once). The last good copy is kept in its own SQLite database in the writable state
 directory, and is served with its own time when a later fetch fails or the feed changes format.
 Results are fetched only from the polls closing on election day until feed.RESULTS_WINDOW_DAYS later.
+
+Once the Secretary of State certifies the results, data/results_certified.json (built from the Statement of
+Vote by scripts/build_results_certified.py) is served instead, with status "certified" and an outcome per
+proposition, and the feed is no longer fetched. The file is checked on every load (this ballot's propositions,
+counts, percentages and outcomes agree); a missing, malformed or disagreeing file falls back to the feed.
 """
 
 import datetime as dt
@@ -182,7 +187,113 @@ def current(conn, election_date, preview=False):
             "source_name": feed.SOURCE_NAME, "source_url": feed.SOURCE_URL, "source_page": feed.SOURCE_PAGE}
 
 
-def create_app(db_path=None, fetch=None, catalog=None, clock=None):
+# ---------- certified results: the Statement of Vote, committed as data ----------
+class CertifiedError(ValueError):
+    pass
+
+
+def _check_certified_measure(number, m, title):
+    """The same rules as scripts/build_results_certified.py: counts, percentages and outcome must agree."""
+    if not isinstance(m, dict) or m.get("number") != number:
+        raise CertifiedError(f"Prop {number}: entry is not for Prop {number}")
+    if not isinstance(m.get("name"), str) or not feed.name_matches(m["name"], title):
+        raise CertifiedError(f"Prop {number}: name does not match its official title")
+    yes, no = m.get("yes_votes"), m.get("no_votes")
+    if any(type(v) is not int or v < 0 for v in (yes, no)):
+        raise CertifiedError(f"Prop {number}: counts are not whole numbers")
+    yes_pct, no_pct = m.get("yes_percent"), m.get("no_percent")
+    if any(not isinstance(v, str) or not feed.PERCENT_RE.match(v) for v in (yes_pct, no_pct)):
+        raise CertifiedError(f"Prop {number}: percentages are not in the SoS format")
+    total = yes + no
+    if not total or yes == no:
+        raise CertifiedError(f"Prop {number}: no votes, or a tie")
+    if abs(float(yes_pct) - 100 * yes / total) > 0.06 or abs(float(no_pct) - 100 * no / total) > 0.06:
+        raise CertifiedError(f"Prop {number}: percentages do not match the counts")
+    if round(float(yes_pct) + float(no_pct), 1) != 100.0:
+        raise CertifiedError(f"Prop {number}: percentages do not add up to 100")
+    if m.get("outcome") not in ("passed", "failed"):
+        raise CertifiedError(f"Prop {number}: unknown outcome {m.get('outcome')!r}")
+    if m["outcome"] != ("passed" if yes > no else "failed"):  # all 14 are simple-majority measures
+        raise CertifiedError(f"Prop {number}: outcome {m['outcome']!r} disagrees with the counts")
+
+
+def load_certified_data(data, election_date, titles):
+    """The certified results if they are valid and for this election, else None (logged; the feed is used).
+
+    titles: {number: official title} of this election's statewide propositions; all of them must be present.
+    """
+    if not isinstance(data, dict) or data.get("election_date") != election_date:
+        if isinstance(data, dict) and isinstance(data.get("election_date"), str):
+            log.info("results: certified results file is for %s, not %s: ignored", data["election_date"],
+                     election_date)
+            return None
+        log.warning("results: certified results file rejected: not a results object for an election")
+        return None
+    try:
+        if data.get("status") != "certified":
+            raise CertifiedError(f"status {data.get('status')!r}")
+        try:
+            certified_on = dt.date.fromisoformat(data.get("certified_on"))
+        except (TypeError, ValueError) as exc:
+            raise CertifiedError(f"certified_on {data.get('certified_on')!r}") from exc
+        if certified_on <= dt.date.fromisoformat(election_date):
+            raise CertifiedError("certified_on is not after election day")
+        for key in ("source_name", "source_page", "source_url", "certification_url"):
+            if not isinstance(data.get(key), str) or not data[key]:
+                raise CertifiedError(f"no {key}")
+        measures = data.get("measures")
+        if not isinstance(measures, dict) or set(measures) != set(titles):
+            raise CertifiedError(f"propositions {sorted(measures or [], key=str)} are not this ballot's "
+                                 f"{sorted(titles, key=int)}")
+        for number in titles:
+            _check_certified_measure(number, measures[number], titles[number])
+    except CertifiedError as exc:
+        log.warning("results: certified results file rejected: %s", exc)
+        return None
+    return data
+
+
+def load_certified(path, election_date, titles):
+    """load_certified_data for a file; a missing file is normal (before certification), quietly None."""
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        log.warning("results: certified results file rejected: %s", exc)
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        log.warning("results: certified results file rejected: not JSON")
+        return None
+    return load_certified_data(data, election_date, titles)
+
+
+def date_text(day):
+    """"December 11, 2026"."""
+    return f"{day:%B} {day.day}, {day.year}"
+
+
+def certified_view(data):
+    """What voters see once the results are certified: the Statement of Vote's numbers and outcomes."""
+    day = dt.date.fromisoformat(data["certified_on"])
+    as_of = dt.datetime.combine(day, dt.time(0, 0), tzinfo=feed.PACIFIC)  # a date; midnight Pacific keeps it
+    measures = {}
+    for number, m in data["measures"].items():
+        measures[number] = {"number": number, "name": m["name"], "yes_votes": m["yes_votes"],
+                            "no_votes": m["no_votes"], "yes_percent": m["yes_percent"],
+                            "no_percent": m["no_percent"], "yes_bar": float(m["yes_percent"]),
+                            "no_bar": float(m["no_percent"]), "outcome": m["outcome"]}
+    return {"available": True, "election_date": data["election_date"], "status": "certified",
+            "certified_on": data["certified_on"], "certified_text": date_text(day),
+            "as_of": as_of.isoformat(), "as_of_text": date_text(day), "fetched_at": data.get("fetched_at"),
+            "reporting": None, "measures": measures, "preview": False,
+            "source_name": data["source_name"], "source_url": data["source_url"],
+            "source_page": data["source_page"], "certification_url": data["certification_url"]}
+
+
+def create_app(db_path=None, fetch=None, catalog=None, clock=None, certified_path=None):
     app = make_service("results")
     preview = bool(config.RESULTS_FIXTURE) and fetch is None
     fetch = fetch or (fixture_fetch(config.RESULTS_FIXTURE) if preview else http_fetch)
@@ -200,6 +311,10 @@ def create_app(db_path=None, fetch=None, catalog=None, clock=None):
         except ServiceError as exc:
             log.warning("results: ballot data unavailable: %s", exc)
             return jsonify(available=False)
+        if not preview:  # once certified, the Statement of Vote is served and the feed is never fetched
+            data = load_certified(certified_path or config.RESULTS_CERTIFIED_PATH, election_date, titles)
+            if data is not None:
+                return jsonify(certified_view(data))
         conn = connect(path)
         try:
             refresh_if_stale(conn, fetch, election_date, titles, clock(), preview=preview)

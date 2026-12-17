@@ -89,6 +89,9 @@ RESULTS_MAX_AGE_SECONDS = 300  # fetch the feed at most once every five minutes
 RESULTS_CERTIFIED = _env("TB_RESULTS_CERTIFIED", "") == "1"
 # Local preview only: serve a recorded feed file instead of fetching (labelled as test data on the page).
 RESULTS_FIXTURE = _env("TB_RESULTS_FIXTURE", "")
+# The certified results (built from the Secretary of State's Statement of Vote by
+# scripts/build_results_certified.py). When it is valid for the current election it is served instead of the feed.
+RESULTS_CERTIFIED_PATH = Path(_env("TB_RESULTS_CERTIFIED_PATH", str(ROOT / "data" / "results_certified.json")))
 # Email (account verification). "none" (default) sends nothing, so sign-up stays closed;
 # "smtp" sends through the provider below; "file" (development only) writes each message to MAIL_DIR.
 MAIL_BACKEND = _env("TB_MAIL_BACKEND", "none")

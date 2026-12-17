@@ -23,6 +23,7 @@ def server(tmp_path_factory):
     config.PROBLEM_REPORTS_DB_PATH = tmp / "problem_reports.sqlite3"
     config.RESULTS_DB_PATH = tmp / "results.sqlite3"
     config.RESULTS_FIXTURE = ""
+    config.RESULTS_CERTIFIED_PATH = tmp / "no-certified-results.json"  # pages as before certification
 
     from thinkballot.services.results import app as results_app
 

@@ -320,3 +320,145 @@ def test_only_one_worker_claims_each_fetch(tmp_path):
     assert results_app.claim_attempt(a, 1000.0, 300) is True
     assert results_app.claim_attempt(b, 1001.0, 300) is False
     assert results_app.claim_attempt(b, 1300.0, 300) is True
+
+
+# ---------- certified results (the Statement of Vote, committed as data/results_certified.json) ----------
+CERTIFIED = config.ROOT / "data" / "results_certified.json"
+SOV_PAGE = ("https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/"
+            "general-election-november-3-2026/statement-vote")
+CERTIFICATION_URL = ("https://www.sos.ca.gov/administration/news-releases-and-advisories/"
+                     "2026-news-releases-and-advisories/"
+                     "california-secretary-state-shirley-n-weber-phd-has-certified-results-november-3-2026-general-election")
+PASSED = {"1", "2", "3", "5", "37", "38", "42"}  # "approved by voters" in the SoS declaration; the other 7 were defeated
+
+
+@pytest.fixture(autouse=True)
+def no_certified_file(tmp_path, monkeypatch):
+    """Feed tests run as before certification: no certified file unless a test writes one."""
+    monkeypatch.setattr(config, "RESULTS_CERTIFIED_PATH", tmp_path / "no-certified-results.json")
+
+
+def certified(**changes):
+    data = json.loads(CERTIFIED.read_text())
+    data.update(changes)
+    return data
+
+
+def make_certified(tmp_path, data, fetch=None, now=NIGHT):
+    path = tmp_path / "results_certified.json"
+    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    stub = fetch or Stub()
+    app = results_app.create_app(db_path=tmp_path / "results.sqlite3", fetch=stub, certified_path=path,
+                                 catalog=lambda: (ELECTION, TITLES), clock=lambda: now)
+    client = app.test_client()
+    return (lambda: client.get("/results", headers=TOKEN).get_json()), stub
+
+
+def test_committed_certified_file_is_valid_and_complete():
+    data = results_app.load_certified(CERTIFIED, ELECTION, TITLES)
+    assert data is not None
+    assert sorted(data["measures"], key=int) == sorted(TITLES, key=int)  # all 14 propositions
+    assert {n for n, m in data["measures"].items() if m["outcome"] == "passed"} == PASSED
+    assert {n for n, m in data["measures"].items() if m["outcome"] == "failed"} == set(TITLES) - PASSED
+    p1 = data["measures"]["1"]  # the SoV's numbers, not the December 3 feed's (YES 7,918,652)
+    assert (p1["yes_votes"], p1["no_votes"], p1["yes_percent"], p1["no_percent"]) == (7918653, 5016159, "61.2", "38.8")
+    for source in data["sources"]:  # provenance: every saved file is in the repo with its recorded hash
+        import hashlib
+        assert hashlib.sha256((config.ROOT / source["snapshot"]).read_bytes()).hexdigest() == source["sha256"]
+
+
+@pytest.mark.parametrize("now", [NIGHT, dt.datetime(2026, 12, 17, tzinfo=UTC), dt.datetime(2027, 6, 1, tzinfo=UTC)])
+def test_certified_file_is_served_and_the_feed_is_never_fetched(tmp_path, now):
+    get, stub = make_certified(tmp_path, certified(), now=now)
+    r = get()
+    assert stub.calls == 0
+    assert r["available"] is True and r["status"] == "certified" and r["reporting"] is None
+    assert (r["certified_on"], r["certified_text"]) == ("2026-12-11", "December 11, 2026")
+    assert r["as_of_text"] == "December 11, 2026" and r["as_of"].startswith("2026-12-11")
+    assert (r["source_name"], r["source_page"], r["certification_url"]) == (
+        "California Secretary of State", SOV_PAGE, CERTIFICATION_URL)
+    assert r["election_date"] == ELECTION and r["preview"] is False
+    assert sorted(r["measures"], key=int) == sorted(TITLES, key=int)
+    for number, m in r["measures"].items():
+        assert m["outcome"] == ("passed" if number in PASSED else "failed")
+        # Existing keys keep their names and types, so the pages keep working.
+        assert isinstance(m["yes_votes"], int) and isinstance(m["no_votes"], int)
+        assert isinstance(m["yes_percent"], str) and isinstance(m["no_percent"], str)
+        assert m["yes_bar"] == float(m["yes_percent"]) and m["no_bar"] == float(m["no_percent"])
+
+
+def _first(fn):
+    def change(d):
+        fn(d["measures"]["1"])
+    return change
+
+
+BAD_CERTIFIED = {
+    "yes count changed": _first(lambda m: m.update(yes_votes=m["yes_votes"] + 100000)),
+    "no count changed": _first(lambda m: m.update(no_votes=m["no_votes"] * 3)),
+    "percent changed": _first(lambda m: m.update(yes_percent="65.2", no_percent="34.8")),
+    "percents not 100": _first(lambda m: m.update(no_percent="38.7")),
+    "outcome flipped": _first(lambda m: m.update(outcome="failed")),
+    "outcome unknown": _first(lambda m: m.update(outcome="approved")),
+    "failed with more yes": lambda d: d["measures"]["4"].update(outcome="passed"),
+    "count is text": _first(lambda m: m.update(yes_votes="7918653")),
+    "count is bool": _first(lambda m: m.update(no_votes=True)),
+    "percent is number": _first(lambda m: m.update(yes_percent=61.2)),
+    "missing proposition": lambda d: d["measures"].pop("45"),
+    "extra proposition": lambda d: d["measures"].update({"46": dict(d["measures"]["45"], number="46")}),
+    "number mismatch": lambda d: d["measures"]["2"].update(number="3"),
+    "name of another measure": _first(lambda m: m.update(name="Authorizes Bonds for Something Else.")),
+    "not certified": lambda d: d.update(status="unofficial"),
+    "bad certification date": lambda d: d.update(certified_on="December 11"),
+    "certified before the election": lambda d: d.update(certified_on="2026-11-01"),
+    "no measures": lambda d: d.update(measures=[]),
+    "no source page": lambda d: d.pop("source_page"),
+}
+
+
+@pytest.mark.parametrize("name", BAD_CERTIFIED)
+def test_a_certified_file_that_disagrees_is_rejected_and_the_feed_is_used(tmp_path, caplog, name):
+    data = certified()
+    BAD_CERTIFIED[name](data)
+    assert results_app.load_certified_data(data, ELECTION, TITLES) is None
+    stub = Stub(body(election_night()))
+    get, _ = make_certified(tmp_path, data, fetch=stub)
+    with caplog.at_level("WARNING", logger="thinkballot.results"):
+        r = get()
+    assert stub.calls == 1 and r["status"] == "unofficial" and r["reporting"] is not None
+    assert "outcome" not in r["measures"]["1"]
+    assert any("certified results file rejected" in rec.getMessage() for rec in caplog.records)
+
+
+@pytest.mark.parametrize("raw", ["", "{not json", "[]", "null"])
+def test_a_malformed_certified_file_falls_back_to_the_feed(tmp_path, caplog, raw):
+    get, stub = make_certified(tmp_path, raw, fetch=Stub(body(election_night())))
+    with caplog.at_level("WARNING", logger="thinkballot.results"):
+        r = get()
+    assert stub.calls == 1 and r["status"] == "unofficial"
+    assert any("certified results file rejected" in rec.getMessage() for rec in caplog.records)
+
+
+def test_a_certified_file_for_another_election_is_ignored(tmp_path):
+    get, stub = make_certified(tmp_path, certified(election_date="2024-11-05"), fetch=Stub(body(election_night())))
+    r = get()
+    assert stub.calls == 1 and r["status"] == "unofficial"
+
+
+def test_no_certified_file_keeps_the_feed_behaviour(tmp_path):
+    get, _ = make(tmp_path, Stub(body(election_night())), NIGHT)
+    r = get()
+    assert r["status"] == "unofficial" and "certified_on" not in r and "outcome" not in r["measures"]["1"]
+
+
+def test_the_builder_reproduces_the_committed_file(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_results_certified",
+                                                  config.ROOT / "scripts" / "build_results_certified.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    out = tmp_path / "out.json"
+    out.write_text(CERTIFIED.read_text())  # its recorded text reading of the PDF is reused (no PDF reader)
+    monkeypatch.setattr(builder, "OUT", out)
+    builder.build()
+    assert json.loads(out.read_text()) == json.loads(CERTIFIED.read_text())

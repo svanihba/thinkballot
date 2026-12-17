@@ -320,7 +320,7 @@ def build():
         "measures": measures,
     }
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {OUT.relative_to(config.ROOT)}: {len(measures)} propositions, "
+    print(f"wrote {OUT}: {len(measures)} propositions, "
           f"{sum(m['outcome'] == 'passed' for m in measures.values())} passed, "
           f"{sum(m['outcome'] == 'failed' for m in measures.values())} failed")
 
