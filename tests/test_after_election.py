@@ -43,8 +43,18 @@ def measures(*numbers):
              "translated": []} for n in numbers]
 
 
+CERT = {"certified_on": "2026-12-11", "certification_url": CERT_URL}  # what web_app.certification() gives
+
+
+def cert_for(results):
+    """The page's certification as the web app would have it alongside these results."""
+    return CERT if results and results.get("certified_on") else None
+
+
 def render(template, lang="en", **ctx):
     from flask import g, render_template
+    if "results" in ctx and "certification" not in ctx:
+        ctx["certification"] = cert_for(ctx["results"])
     app = web_app.create_app()
     with app.test_request_context("/"):
         g.lang = lang
@@ -103,7 +113,7 @@ def test_home_is_a_record_of_the_election(lang):
 
 def test_home_heading_date_comes_from_the_election_data():
     html = render("landing.html", election=dict(ELECTION_DATA, date="2026-11-05"), count=0, sample_zip="94087",
-                  measures=[], results=certified_results(), after_polls=True)
+                  measures=[], results=certified_results(), certification=CERT, after_polls=True)
     assert "What California decided on November 5, 2026" in html
 
 
@@ -256,3 +266,79 @@ def test_local_page_unchanged_before_certification(results):
     html = measure_page(LOCAL, results)
     assert "Results for local measures" not in html and "This election is over." not in html
     assert 'class="results' not in html
+
+
+# ---------- the election is over even while the results service is down ----------
+
+def results_down(monkeypatch):
+    from thinkballot import servicekit
+    real = servicekit.ServiceClient.get
+
+    def get(self, path, **params):
+        if self.name == "results":
+            raise servicekit.ServiceError("results", "unreachable")
+        return real(self, path, **params)
+    monkeypatch.setattr(servicekit.ServiceClient, "get", get)
+
+
+def fake_certified(path, election_date, titles, today):
+    return {"election_date": election_date, "status": "certified", "certified_on": "2026-12-11",
+            "source_name": "California Secretary of State", "source_page": SOV_URL, "source_url": SOV_URL,
+            "certification_url": CERT_URL, "fetched_at": "2026-12-17T00:00:00Z",
+            "measures": {n: {"name": t, "yes_votes": 6, "no_votes": 4, "yes_percent": "60.0",
+                             "no_percent": "40.0", "outcome": "passed"} for n, t in titles.items()}}
+
+
+@pytest.mark.parametrize("prefix, lang", [("", "en"), ("/es", "es")])
+def test_service_down_after_certification_still_shows_the_election_is_over(server, monkeypatch, prefix, lang):
+    monkeypatch.setattr(results_app, "load_certified", fake_certified)  # a valid committed file
+    results_down(monkeypatch)
+    home = requests.get(server + prefix + "/").text
+    assert HEADING[lang] in home and OVER[lang] in text(home)
+    assert 'class="home-results"' not in home  # no numbers without the service
+    assert "Your ballot in plain English" not in home and 'id="howto-h"' not in home
+    page = requests.get(server + prefix + "/ballot").text
+    assert text(page).count(OVER[lang]) == 1
+    assert 'class="progress"' not in page and "read-count" not in page
+    assert "Voted by mail?" not in page and "¿Votaste por correo?" not in page and 'id="howto-h"' not in page
+    assert 'class="results' not in page
+    prop = requests.get(server + prefix + "/prop/prop-a").text
+    assert OVER[lang] in text(prop) and 'class="results' not in prop
+
+
+@pytest.mark.parametrize("file", ["missing", "invalid", "not this ballot"])
+def test_service_down_without_a_valid_file_is_as_today(server, monkeypatch, tmp_path, file):
+    path = tmp_path / "results_certified.json"
+    if file == "invalid":
+        path.write_text("{not json")
+    elif file == "not this ballot":
+        path = CERTIFIED  # the real file: its propositions aren't the test ballot's
+    monkeypatch.setattr(config, "RESULTS_CERTIFIED_PATH", path)
+    results_down(monkeypatch)
+    home = requests.get(server + "/").text
+    assert "Your ballot in plain English." in home and "What California decided" not in home
+    page = requests.get(server + "/ballot").text
+    assert 'class="progress"' in page and "Voted by mail?" in page
+    assert "This election is over." not in page
+
+
+def test_certification_comes_from_the_committed_file_from_its_date_on(monkeypatch):
+    monkeypatch.setattr(config, "RESULTS_CERTIFIED_PATH", CERTIFIED)
+    monkeypatch.setattr(results_app, "ballot_catalog", lambda: (ELECTION, TITLES))
+    pt = lambda day: dt.datetime(2026, 12, day, 12, 0, tzinfo=dt.timezone.utc)  # noqa: E731
+    assert web_app.certification(pt(10)) is None  # never before the certification date
+    assert web_app.certification(pt(11)) == CERT
+
+
+def test_unofficial_numbers_are_dropped_once_certified(server, monkeypatch):
+    monkeypatch.setattr(results_app, "load_certified", fake_certified)
+    from thinkballot import servicekit
+    real = servicekit.ServiceClient.get
+
+    def get(self, path, **params):
+        if self.name == "results":
+            return sample_results()
+        return real(self, path, **params)
+    monkeypatch.setattr(servicekit.ServiceClient, "get", get)
+    page = requests.get(server + "/ballot").text
+    assert OVER["en"] in text(page) and "Counting continues" not in page and "Unofficial" not in page

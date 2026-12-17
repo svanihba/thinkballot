@@ -12,6 +12,7 @@ from flask import Flask, abort, flash, g, jsonify, redirect, render_template, re
 from ... import config, ratelimit
 from ...servicekit import ServiceClient, ServiceError
 from ...suggested import SUGGESTED_QUESTIONS
+from ..results import app as results_app
 from . import analytics, feedback, i18n, reports, testimonials
 from .i18n import PACIFIC, SPANISH_MONTHS
 
@@ -83,6 +84,27 @@ def long_date(lang, day):
     if lang == "zh":
         return f"{day.year}年{day.month}月{day.day}日"
     return f"{day:%B} {day.day}, {day.year}"
+
+
+def certification(now=None):
+    """{"certified_on", "certification_url"} once the election's results are certified, else None.
+
+    Read from the committed certified-results file with the results service's own loader (same checks,
+    including "not before the certification date"), so the "this election is over" pages don't depend
+    on the results service being up. The numbers themselves still come from the results service."""
+    try:
+        election_date, titles = results_app.ballot_catalog()
+    except ServiceError:
+        return None
+    today = (now or utcnow()).astimezone(PACIFIC).date()
+    try:
+        data = results_app.load_certified(config.RESULTS_CERTIFIED_PATH, election_date, titles, today)
+    except (KeyError, TypeError, ValueError) as exc:  # a file the loader didn't foresee never breaks a page
+        log.warning("web: certified results file not usable: %s", type(exc).__name__)
+        return None
+    if data is None:
+        return None
+    return {"certified_on": data["certified_on"], "certification_url": data["certification_url"]}
 
 
 def create_app():
@@ -187,15 +209,14 @@ def create_app():
         """A data label (election name, topic) in the page's language; always escaped."""
         return i18n.data_label(lang(), text)
 
-    def election_over(res):
-        """True once the results service serves the certified Statement of Vote: the pages then read as a
-        record of the election. The switch for every after-certification change."""
+    def sov_results(res):
+        """True when the results are the certified Statement of Vote (the results service's SoV view)."""
         return bool(res and res.get("available") and res.get("status") == "certified"
                     and res.get("certified_on") and res.get("certification_url"))
 
     # Also as Jinja globals, so macros imported without the page context (e.g. _results.html) have them.
     app.jinja_env.globals.update({"_": _, "_a": T, "_d": _d, "lp": lp, "page_lang": lang,
-                                  "election_over": election_over})
+                                  "sov_results": sov_results})
 
     @app.template_filter("long_date")
     def long_date_filter(day):
@@ -206,7 +227,7 @@ def create_app():
     def results_time(res):
         """When results were last updated, in the page's language (English: the results service's own text).
         Certified results carry a date, not a time."""
-        if res.get("status") == "certified" and res.get("as_of"):
+        if res.get("status") == "certified" and res.get("certified_on") and res.get("as_of"):
             return long_date(lang(), dt.datetime.fromisoformat(res["as_of"]).astimezone(PACIFIC).date())
         if lang() == i18n.DEFAULT or not res.get("as_of"):
             return res.get("as_of_text", "")
@@ -251,6 +272,16 @@ def create_app():
             return None
         return res if res and res.get("available") else None
 
+    def page_results():
+        """(certification, results) for a page. certification: the election is over (see certification());
+        it comes from the committed file, so it holds while the results service is down. results: the
+        numbers, from the results service; dropped if they aren't the certified ones, so a page never
+        says both "this election is over" and "counting continues"."""
+        cert, res = certification(), load_results()
+        if cert and not sov_results(res):
+            res = None
+        return cert, res
+
     @app.get("/api/health")
     def health():
         """Proves the web service AND the ballot service and its data are serving."""
@@ -265,8 +296,10 @@ def create_app():
     @app.get("/")
     def landing():
         election, measures = load_ballot()
+        cert, results = page_results()
         return render_template("landing.html", election=election, count=len(measures), measures=measures,
-                               sample_zip=SAMPLE_ZIP, results=load_results(), after_polls=polls_closed(election))
+                               sample_zip=SAMPLE_ZIP, results=results, certification=cert,
+                               after_polls=polls_closed(election))
 
     @app.route("/ballot", methods=["GET", "POST"])
     def ballot_page():
@@ -292,8 +325,9 @@ def create_app():
                          or "county" in m["district"].lower() or "transit" in m["district"].lower()]
                 local = {"county": place["county"], "yours": yours,
                          "maybe": [m for m in rows if m not in yours]}
+        cert, results = page_results()
         return render_template("ballot.html", election=election, measures=measures, place=place, local=local,
-                               results=load_results(), after_polls=polls_closed(election))
+                               results=results, certification=cert, after_polls=polls_closed(election))
 
     @app.url_value_preprocessor
     def check_measure_id(_endpoint, values):
@@ -321,10 +355,11 @@ def create_app():
             zone = community.get(f"/measures/{measure_id}", viewer=u["id"] if u else None)
         except ServiceError:
             zone = None  # the official card still works if the community service is down
-        # Local pages use the results only to know the election is over (no local results in our data).
-        results = load_results()
+        cert, results = page_results()
+        if measure["level"] != "state":
+            results = None  # no local results in our data; the page says the county publishes them
         return render_template("measure.html", election=election, m=measure, sources=sources, chip=chip,
-                               zone=zone, results=results)
+                               zone=zone, results=results, certification=cert)
 
     @app.get("/robots.txt")
     def robots():

@@ -1,11 +1,12 @@
+{% from "_links.html" import county_offices_url -%}
 {# Links go to the Secretary of State's page in the reader's language where it publishes one (checked to
    return 200: the Spanish pages under sos.ca.gov/es/, the Chinese "Voting in California" page);
    the lookup tools (registration status, ballot tracking, voting locations) have one address. #}
 {% set sos = "https://www.sos.ca.gov/es" if lang == "es" else "https://www.sos.ca.gov" %}
-{% if election_over(results) %}
-{# After certification (the Statement of Vote is served): one line instead of the box. #}
+{% if certification %}
+{# After certification (from the committed certified file): one line instead of the box. #}
 {% from "_results.html" import election_over_line with context %}
-{{ election_over_line(results) }}
+{{ election_over_line(certification) }}
 {% elif after_polls %}
 {# After the polls close (8 p.m. Pacific): what happens to ballots now. Mail ballots postmarked by election day
    count if they arrive within 7 days (Elections Code 3020); the Secretary of State certifies on the 38th day. #}
@@ -24,7 +25,7 @@
     <li><strong>{{ _("Results:") }}</strong> {{ _("Counties keep counting valid ballots for weeks after election day, so totals change. Results on this site are unofficial until the Secretary of State certifies the results, by December 11.") }}
       <a href="https://electionresults.sos.ca.gov/">{{ _("See the official results") }}</a></li>
     {% endif %}
-    <li><strong>{{ _("Questions?") }}</strong> <a href="{{ sos }}/elections/voting-resources/county-elections-offices">{{ _("Contact your county elections office") }}</a></li>
+    <li><strong>{{ _("Questions?") }}</strong> <a href="{{ county_offices_url() }}">{{ _("Contact your county elections office") }}</a></li>
   </ul>
   <p class="hint">{{ _('From the <a href="{url}">California Secretary of State</a>. Every link goes to an official government site.', url=sos ~ "/elections/upcoming-elections/general-election-november-3-2026") }}</p>
 </section>
@@ -39,7 +40,7 @@
       <a href="https://california.ballottrax.net/voter/">{{ _("Track your ballot") }}</a></li>
     <li><strong>{{ _("Voting in person?") }}</strong> {{ _("Early voting locations are open now in many counties. On November 3, polls are open from 7:00 a.m. to 8:00 p.m.") }}
       <a href="https://caearlyvoting.sos.ca.gov/">{{ _("Find a voting location") }}</a></li>
-    <li><strong>{{ _("Questions?") }}</strong> <a href="{{ sos }}/elections/voting-resources/county-elections-offices">{{ _("Contact your county elections office") }}</a>{% if lang == "zh" %}
+    <li><strong>{{ _("Questions?") }}</strong> <a href="{{ county_offices_url() }}">{{ _("Contact your county elections office") }}</a>{% if lang == "zh" %}
       · <a href="https://www.sos.ca.gov/elections/voting-resources/voting-california/chinese" lang="zh-Hant">在加州投票</a>{% endif %}</li>
   </ul>
   <p class="hint">{{ _('From the <a href="{url}">California Secretary of State</a>. Every link goes to an official government site.', url=sos ~ "/elections/upcoming-elections/general-election-november-3-2026") }}</p>

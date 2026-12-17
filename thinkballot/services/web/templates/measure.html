@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_results.html" import results_block, election_over_line with context %}
+{% from "_links.html" import county_offices_url -%}
 {% macro src(f) %}<a class="src" href="{{ f.source_url }}" target="_blank" rel="noopener" title="{{ f.source_label }}">[{{ chip[f.source_url] }}]</a>{% endmacro %}
 {# Official text in the page's language when the Secretary of State translated it (f.lang); otherwise the
    English original, marked lang="en" and labelled, never machine-translated. #}
@@ -34,13 +35,12 @@
     <span class="share-done hint" hidden>{{ _("Link copied") }}</span>
   </div>
   {% if m.level == "state" %}
-  {% if election_over(results) %}{{ election_over_line(results) }}{% endif %}
+  {% if certification %}{{ election_over_line(certification) }}{% endif %}
   {% if results %}{{ results_block(results.measures.get(m.number), results) }}{% endif %}
-  {% elif election_over(results) %}
-  {# No local results in our data: the county publishes them (the county elections office link from _how_to_vote.html). #}
-  {% set sos = "https://www.sos.ca.gov/es" if lang == "es" else "https://www.sos.ca.gov" %}
+  {% elif certification %}
+  {# No local results in our data: the county publishes them (the county elections office link, as in _how_to_vote.html). #}
   <p class="notice calm election-over">{{ _("Results for local measures come from the county.") }}
-    <a href="{{ sos }}/elections/voting-resources/county-elections-offices">{{ _("Contact your county elections office") }}</a></p>
+    <a href="{{ county_offices_url() }}">{{ _("Contact your county elections office") }}</a></p>
   {% endif %}
 
   {% if m.level == "local" %}

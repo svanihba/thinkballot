@@ -247,7 +247,7 @@ def load_certified_data(data, election_date, titles, today):
         measures = data.get("measures")
         if not isinstance(measures, dict) or set(measures) != set(titles):
             raise CertifiedError(f"propositions {sorted(measures or [], key=str)} are not this ballot's "
-                                 f"{sorted(titles, key=int)}")
+                                 f"{sorted(titles, key=str)}")
         for number in titles:
             _check_certified_measure(number, measures[number], titles[number])
     except CertifiedError as exc:

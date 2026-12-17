@@ -19,13 +19,13 @@
   <p class="hint">{{ _("We use your ZIP code to find your likely districts. Unless your browser sends Global Privacy Control or Do Not Track, it is kept for 60 days for site statistics, never linked to an account.") }}</p>
 {% endmacro %}
 {% block main %}
-{% set over = election_over(results) %}
+{% set over = certification %}
 {% if over %}
 {# After certification: a record of the election. The heading, then the certified results, then the ZIP lookup. #}
 <section class="hero hero-record">
   <div class="eyebrow">{{ _d(election.name) }}</div>
   <h1>{% if election.date %}{{ _("What California decided on {date}", date=election.date|long_date) }}{% else %}{{ _("What California decided") }}{% endif %}</h1>
-  {{ election_over_line(results) }}
+  {{ election_over_line(certification) }}
 </section>
 {% else %}
 <section class="hero">

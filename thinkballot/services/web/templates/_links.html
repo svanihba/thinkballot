@@ -1,0 +1,4 @@
+{# Official links used on more than one page. sos: the Secretary of State's site in the reader's language
+   where it publishes one (the Spanish pages under sos.ca.gov/es/). #}
+{% macro sos_base() %}{{ "https://www.sos.ca.gov/es" if page_lang() == "es" else "https://www.sos.ca.gov" }}{% endmacro %}
+{% macro county_offices_url() %}{{ sos_base() }}/elections/voting-resources/county-elections-offices{% endmacro %}
