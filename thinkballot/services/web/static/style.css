@@ -184,6 +184,9 @@ main:focus { outline: none; }
 .auth-chip:hover { background: var(--ink); color: var(--paper); }
 .auth-chip.signed-in { border-color: var(--teal); color: var(--teal); }
 .auth-chip.signed-in:hover { background: var(--teal); color: var(--paper); }
+/* The nav's link rule (underline border, soft colour) must not override the chip's own outline. */
+.site-nav a.auth-chip { border: 1.5px solid var(--ink); padding: 0.3rem 0.85rem; color: var(--ink); font-size: 0.72rem; letter-spacing: normal; }
+.site-nav a.auth-chip:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 @media (max-width: 640px), (pointer: coarse) {
   .auth-chip { min-height: var(--tap); display: inline-flex; align-items: center; }
 }
