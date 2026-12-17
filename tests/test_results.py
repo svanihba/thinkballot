@@ -329,6 +329,7 @@ SOV_PAGE = ("https://www.sos.ca.gov/elections/prior-elections/statewide-election
 CERTIFICATION_URL = ("https://www.sos.ca.gov/administration/news-releases-and-advisories/"
                      "2026-news-releases-and-advisories/"
                      "california-secretary-state-shirley-n-weber-phd-has-certified-results-november-3-2026-general-election")
+TODAY = dt.date(2026, 12, 17)
 PASSED = {"1", "2", "3", "5", "37", "38", "42"}  # "approved by voters" in the SoS declaration; the other 7 were defeated
 
 
@@ -344,7 +345,10 @@ def certified(**changes):
     return data
 
 
-def make_certified(tmp_path, data, fetch=None, now=NIGHT):
+AFTER = dt.datetime(2026, 12, 17, 20, 0, tzinfo=UTC)  # after certification, still in the feed window
+
+
+def make_certified(tmp_path, data, fetch=None, now=AFTER):
     path = tmp_path / "results_certified.json"
     path.write_text(data if isinstance(data, str) else json.dumps(data))
     stub = fetch or Stub()
@@ -355,7 +359,7 @@ def make_certified(tmp_path, data, fetch=None, now=NIGHT):
 
 
 def test_committed_certified_file_is_valid_and_complete():
-    data = results_app.load_certified(CERTIFIED, ELECTION, TITLES)
+    data = results_app.load_certified(CERTIFIED, ELECTION, TITLES, TODAY)
     assert data is not None
     assert sorted(data["measures"], key=int) == sorted(TITLES, key=int)  # all 14 propositions
     assert {n for n, m in data["measures"].items() if m["outcome"] == "passed"} == PASSED
@@ -367,7 +371,8 @@ def test_committed_certified_file_is_valid_and_complete():
         assert hashlib.sha256((config.ROOT / source["snapshot"]).read_bytes()).hexdigest() == source["sha256"]
 
 
-@pytest.mark.parametrize("now", [NIGHT, dt.datetime(2026, 12, 17, tzinfo=UTC), dt.datetime(2027, 6, 1, tzinfo=UTC)])
+@pytest.mark.parametrize("now", [dt.datetime(2026, 12, 11, 8, 0, tzinfo=UTC),  # midnight PT on the certification day
+                                 dt.datetime(2026, 12, 17, tzinfo=UTC), dt.datetime(2027, 6, 1, tzinfo=UTC)])
 def test_certified_file_is_served_and_the_feed_is_never_fetched(tmp_path, now):
     get, stub = make_certified(tmp_path, certified(), now=now)
     r = get()
@@ -420,7 +425,7 @@ BAD_CERTIFIED = {
 def test_a_certified_file_that_disagrees_is_rejected_and_the_feed_is_used(tmp_path, caplog, name):
     data = certified()
     BAD_CERTIFIED[name](data)
-    assert results_app.load_certified_data(data, ELECTION, TITLES) is None
+    assert results_app.load_certified_data(data, ELECTION, TITLES, TODAY) is None
     stub = Stub(body(election_night()))
     get, _ = make_certified(tmp_path, data, fetch=stub)
     with caplog.at_level("WARNING", logger="thinkballot.results"):
@@ -452,13 +457,46 @@ def test_no_certified_file_keeps_the_feed_behaviour(tmp_path):
 
 
 def test_the_builder_reproduces_the_committed_file(tmp_path, monkeypatch):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("build_results_certified",
-                                                  config.ROOT / "scripts" / "build_results_certified.py")
-    builder = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(builder)
+    builder = _builder()
     out = tmp_path / "out.json"
     out.write_text(CERTIFIED.read_text())  # its recorded text reading of the PDF is reused (no PDF reader)
     monkeypatch.setattr(builder, "OUT", out)
     builder.build()
     assert json.loads(out.read_text()) == json.loads(CERTIFIED.read_text())
+
+
+@pytest.mark.parametrize("now", [NIGHT, dt.datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+                                 dt.datetime(2026, 12, 11, 7, 59, tzinfo=UTC)])  # 11:59 p.m. PT on December 10
+def test_certified_file_is_not_served_before_its_certification_date(tmp_path, caplog, now):
+    stub = Stub(body(election_night()))
+    get, _ = make_certified(tmp_path, certified(), fetch=stub, now=now)
+    with caplog.at_level("WARNING", logger="thinkballot.results"):
+        r = get()
+    assert stub.calls == 1 and r["status"] == "unofficial" and "certified_on" not in r
+    assert any("certified results file rejected" in rec.getMessage() and "after today" in rec.getMessage()
+               for rec in caplog.records)
+
+
+def _builder():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_results_certified",
+                                                  config.ROOT / "scripts" / "build_results_certified.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    return builder
+
+
+def test_certification_date_comes_from_the_saved_announcement():
+    from thinkballot.sourcetext import html_to_text
+    builder = _builder()
+    data = json.loads(CERTIFIED.read_text())
+    [source] = [s for s in data["sources"] if s["url"] == CERTIFICATION_URL]
+    text = html_to_text((config.ROOT / source["snapshot"]).read_text(encoding="utf-8"))
+    assert builder.parse_certification(text) == "2026-12-11" == data["certified_on"]
+    for broken in [text.replace("December 11, 2026", "Soon"),  # no date
+                   text.replace("FOR IMMEDIATE RELEASE", "EMBARGOED"),  # the date is not the release date
+                   text.replace("December 11, 2026", "December 11, 2026\nDecember 12, 2026"),  # two dates
+                   re.sub("has certified the results", "will certify the results", text, flags=re.I),
+                   text.replace("December 11, 2026", "October 30, 2026")]:  # before the election
+        with pytest.raises(builder.BuildError):
+            builder.parse_certification(broken)

@@ -217,10 +217,11 @@ def _check_certified_measure(number, m, title):
         raise CertifiedError(f"Prop {number}: outcome {m['outcome']!r} disagrees with the counts")
 
 
-def load_certified_data(data, election_date, titles):
+def load_certified_data(data, election_date, titles, today):
     """The certified results if they are valid and for this election, else None (logged; the feed is used).
 
     titles: {number: official title} of this election's statewide propositions; all of them must be present.
+    today: the date in Pacific time; results are not shown as certified before their certification date.
     """
     if not isinstance(data, dict) or data.get("election_date") != election_date:
         if isinstance(data, dict) and isinstance(data.get("election_date"), str):
@@ -238,6 +239,8 @@ def load_certified_data(data, election_date, titles):
             raise CertifiedError(f"certified_on {data.get('certified_on')!r}") from exc
         if certified_on <= dt.date.fromisoformat(election_date):
             raise CertifiedError("certified_on is not after election day")
+        if today < certified_on:
+            raise CertifiedError(f"certified_on {certified_on} is after today ({today})")
         for key in ("source_name", "source_page", "source_url", "certification_url"):
             if not isinstance(data.get(key), str) or not data[key]:
                 raise CertifiedError(f"no {key}")
@@ -253,7 +256,7 @@ def load_certified_data(data, election_date, titles):
     return data
 
 
-def load_certified(path, election_date, titles):
+def load_certified(path, election_date, titles, today):
     """load_certified_data for a file; a missing file is normal (before certification), quietly None."""
     try:
         raw = Path(path).read_text(encoding="utf-8")
@@ -267,7 +270,7 @@ def load_certified(path, election_date, titles):
     except ValueError:
         log.warning("results: certified results file rejected: not JSON")
         return None
-    return load_certified_data(data, election_date, titles)
+    return load_certified_data(data, election_date, titles, today)
 
 
 def date_text(day):
@@ -312,7 +315,8 @@ def create_app(db_path=None, fetch=None, catalog=None, clock=None, certified_pat
             log.warning("results: ballot data unavailable: %s", exc)
             return jsonify(available=False)
         if not preview:  # once certified, the Statement of Vote is served and the feed is never fetched
-            data = load_certified(certified_path or config.RESULTS_CERTIFIED_PATH, election_date, titles)
+            data = load_certified(certified_path or config.RESULTS_CERTIFIED_PATH, election_date, titles,
+                                  clock().astimezone(feed.PACIFIC).date())
             if data is not None:
                 return jsonify(certified_view(data))
         conn = connect(path)

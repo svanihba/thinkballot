@@ -17,6 +17,14 @@
    "snapshot": "data/raw/objects/d3/d344dc93d229861d759c279979c04adcb598c987e897c69e8f66f78bd22c9cb5"
   },
   {
+   "url": "https://www.sos.ca.gov/administration/news-releases-and-advisories/2026-news-releases-and-advisories/california-secretary-state-shirley-n-weber-phd-has-certified-results-november-3-2026-general-election",
+   "label": "Certification announcement (press release; the certification date)",
+   "fetched_at": "2026-12-17T23:08:19Z",
+   "sha256": "6d7e2e95df9051a4e6434fa2396ba48ddde3b01de7b55fc78c54743fe4f5e798",
+   "size": 64594,
+   "snapshot": "data/raw/objects/6d/6d7e2e95df9051a4e6434fa2396ba48ddde3b01de7b55fc78c54743fe4f5e798"
+  },
+  {
    "url": "https://elections.cdn.sos.ca.gov/statewide-elections/2026-general/sov/92-official-dec-vote-results-bm.pdf",
    "label": "Official Declaration of the Vote Results on State Ballot Measures (counts, percentages, approved/defeated)",
    "fetched_at": "2026-12-17T23:01:41Z",

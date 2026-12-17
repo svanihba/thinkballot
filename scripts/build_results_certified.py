@@ -6,6 +6,7 @@
 Sources (California Secretary of State, November 3, 2026 General Election, certified 2026-12-11):
 
 - the SoV page                    SOV_PAGE
+- the certification announcement  CERTIFICATION_URL (press release: the certification date, certified_on)
 - the Official Declaration of the Vote Results on State Ballot Measures (PDF, SoV page 92):
   counts, percentages, and which measures were "approved by voters" / "defeated by voters"
 - State Ballot Measures by County (XLSX, SoV page 80): the "State Totals" row of every proposition
@@ -40,9 +41,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from thinkballot import config  # noqa: E402
 from thinkballot.services.results import feed  # noqa: E402
+from thinkballot.sourcetext import html_to_text  # noqa: E402
 
 ELECTION_DATE = "2026-11-03"
-CERTIFIED_ON = "2026-12-11"
 SOURCE_ID = "ca-sos-sov-2026-11"
 SOV_PAGE = ("https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/"
             "general-election-november-3-2026/statement-vote")
@@ -52,7 +53,8 @@ CERTIFICATION_URL = ("https://www.sos.ca.gov/administration/news-releases-and-ad
 SOV_BASE = "https://elections.cdn.sos.ca.gov/statewide-elections/2026-general/sov/"
 DECLARATION_URL = SOV_BASE + "92-official-dec-vote-results-bm.pdf"
 COUNTY_XLSX_URL = SOV_BASE + "80-state-ballot-measures.xlsx"
-FILES = [SOV_PAGE, DECLARATION_URL, COUNTY_XLSX_URL]
+SEEDS = (SOV_PAGE, CERTIFICATION_URL)  # pages fetched directly (the others are linked from the SoV page)
+FILES = [SOV_PAGE, DECLARATION_URL, COUNTY_XLSX_URL, CERTIFICATION_URL]
 
 RAW = config.ROOT / "data" / "raw"
 CRAWL_DB = RAW / "crawl.sqlite3"
@@ -94,8 +96,8 @@ def record_run(fetches, agent, started_at, notes=""):
             conn.execute("INSERT INTO fetch (run_id, source_id, url, final_url, parent_url, depth, fetched_at, "
                          "http_status, content_type, etag, last_modified, sha256, size) "
                          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                         (run_id, SOURCE_ID, f["url"], f["url"], None if f["url"] == SOV_PAGE else SOV_PAGE,
-                          0 if f["url"] == SOV_PAGE else 1, f["fetched_at"], f["status"],
+                         (run_id, SOURCE_ID, f["url"], f["url"], None if f["url"] in SEEDS else SOV_PAGE,
+                          0 if f["url"] in SEEDS else 1, f["fetched_at"], f["status"],
                           f["headers"].get("content-type"), f["headers"].get("etag"),
                           f["headers"].get("last-modified"), sha, len(f["content"])))
     conn.close()
@@ -273,8 +275,40 @@ def check_measure(number, r, title):
         raise BuildError(f"Prop {number}: outcome {r['outcome']!r} disagrees with YES {yes:,} / NO {no:,}")
 
 
+DATE_LINE_RE = re.compile(r"^(?P<month>[A-Z][a-z]+) (?P<day>\d{1,2}), (?P<year>\d{4})$")
+CERTIFIED_RE = re.compile(r"has certified the results of the California November 3, 2026,? General Election",
+                          re.IGNORECASE)
+
+
+def parse_certification(text):
+    """The date of the Secretary of State's certification announcement, as "YYYY-MM-DD".
+
+    The press release (its HTML converted to text) must say it certified the results of the November 3, 2026
+    General Election, and carry exactly one date line, right after "FOR IMMEDIATE RELEASE".
+    """
+    lines = [" ".join(line.replace("\ufeff", "").split()) for line in text.splitlines()]
+    lines = [line for line in lines if line]
+    if not any(CERTIFIED_RE.search(line) for line in lines):
+        raise BuildError("announcement: no sentence certifying the November 3, 2026 General Election")
+    dates = [i for i, line in enumerate(lines) if DATE_LINE_RE.match(line)]
+    if len(dates) != 1:
+        raise BuildError(f"announcement: expected one date line, found {len(dates)}")
+    i = dates[0]
+    if i == 0 or lines[i - 1] != "FOR IMMEDIATE RELEASE":
+        raise BuildError("announcement: the date line does not follow FOR IMMEDIATE RELEASE")
+    try:
+        day = dt.datetime.strptime(lines[i], "%B %d, %Y").date()
+    except ValueError as exc:
+        raise BuildError(f"announcement: unexpected date {lines[i]!r}") from exc
+    if day <= dt.date.fromisoformat(ELECTION_DATE):
+        raise BuildError(f"announcement: date {day} is not after the election")
+    return day.isoformat()
+
+
 def build():
     page = latest_fetch(SOV_PAGE)
+    announcement = latest_fetch(CERTIFICATION_URL)
+    certified_on = parse_certification(html_to_text(announcement["content"].decode("utf-8")))
     decl = latest_fetch(DECLARATION_URL)
     county = latest_fetch(COUNTY_XLSX_URL)
     text_path = declaration_text(decl["sha256"], recheck="--check-pdf-text" in sys.argv)
@@ -304,7 +338,7 @@ def build():
     data = {
         "election_date": ELECTION_DATE,
         "status": "certified",
-        "certified_on": CERTIFIED_ON,
+        "certified_on": certified_on,
         "source_name": feed.SOURCE_NAME,
         "source_page": SOV_PAGE,
         "source_url": DECLARATION_URL,
@@ -312,6 +346,7 @@ def build():
         "fetched_at": decl["fetched_at"],
         "sources": [
             src(page, "Statement of Vote, November 3, 2026, General Election"),
+            src(announcement, "Certification announcement (press release; the certification date)"),
             src(decl, "Official Declaration of the Vote Results on State Ballot Measures (counts, percentages, "
                       "approved/defeated)", text_snapshot=str(text_path.relative_to(config.ROOT)),
                 snapshot_kind="pdf-text"),
