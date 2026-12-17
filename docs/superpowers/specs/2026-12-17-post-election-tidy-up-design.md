@@ -21,8 +21,7 @@ ballot and what California decided.
 2. An outcome per proposition, "Passed" or "Failed", from the SoV's ballot measure results (all 14 are
    simple-majority measures; the outcome is taken from the SoV, not computed by us, and must agree with the
    counts or the build fails). PASSED and FAILED look identical (same size, weight, colour, position).
-3. Home page: a record of the election. Heading "What California decided on November 3, 2026"; certified
-   results first; the ZIP lookup stays, worded as seeing the measures that were on your ballot.
+3. Home page (revised by owner 2026-12-17): the hero stays exactly as before certification (it gives the site its purpose and personality); the certified results section follows it, with the election-over line at its top.
 4. My ballot: the "After election day / Voted by mail? / Track your ballot / Results" box and the
    "0 of 14 read / Ballot ready" tracker are removed once results are certified, replaced by one line:
    "This election is over. The Secretary of State certified the results on December 11, 2026."
