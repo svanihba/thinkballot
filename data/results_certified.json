@@ -1,0 +1,166 @@
+{
+ "election_date": "2026-11-03",
+ "status": "certified",
+ "certified_on": "2026-12-11",
+ "source_name": "California Secretary of State",
+ "source_page": "https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/statement-vote",
+ "source_url": "https://elections.cdn.sos.ca.gov/statewide-elections/2026-general/sov/92-official-dec-vote-results-bm.pdf",
+ "certification_url": "https://www.sos.ca.gov/administration/news-releases-and-advisories/2026-news-releases-and-advisories/california-secretary-state-shirley-n-weber-phd-has-certified-results-november-3-2026-general-election",
+ "fetched_at": "2026-12-17T23:01:41Z",
+ "sources": [
+  {
+   "url": "https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/statement-vote",
+   "label": "Statement of Vote, November 3, 2026, General Election",
+   "fetched_at": "2026-12-17T23:01:31Z",
+   "sha256": "d344dc93d229861d759c279979c04adcb598c987e897c69e8f66f78bd22c9cb5",
+   "size": 68417,
+   "snapshot": "data/raw/objects/d3/d344dc93d229861d759c279979c04adcb598c987e897c69e8f66f78bd22c9cb5"
+  },
+  {
+   "url": "https://elections.cdn.sos.ca.gov/statewide-elections/2026-general/sov/92-official-dec-vote-results-bm.pdf",
+   "label": "Official Declaration of the Vote Results on State Ballot Measures (counts, percentages, approved/defeated)",
+   "fetched_at": "2026-12-17T23:01:41Z",
+   "sha256": "d65fb4c219679241821791673c8085d19b765c030c2c8d163c484789ec7776d7",
+   "size": 97592,
+   "snapshot": "data/raw/objects/d6/d65fb4c219679241821791673c8085d19b765c030c2c8d163c484789ec7776d7",
+   "text_snapshot": "data/raw/objects/89/892cc05e1c20443512896d733bdc7fc24224f86a21b7ec17cd9e3cee832ddc25",
+   "snapshot_kind": "pdf-text"
+  },
+  {
+   "url": "https://elections.cdn.sos.ca.gov/statewide-elections/2026-general/sov/80-state-ballot-measures.xlsx",
+   "label": "State Ballot Measures by County (State Totals row, cross-check)",
+   "fetched_at": "2026-12-17T23:01:40Z",
+   "sha256": "841c8ba2c5a540f7ad8979c30b99c624a1dddfe3c278098efe8ddee3e339bddc",
+   "size": 50563,
+   "snapshot": "data/raw/objects/84/841c8ba2c5a540f7ad8979c30b99c624a1dddfe3c278098efe8ddee3e339bddc"
+  }
+ ],
+ "measures": {
+  "1": {
+   "number": "1",
+   "name": "Authorizes Bonds for Housing Affordability Programs. Legislative Statute.",
+   "yes_votes": 7918653,
+   "no_votes": 5016159,
+   "yes_percent": "61.2",
+   "no_percent": "38.8",
+   "outcome": "passed"
+  },
+  "2": {
+   "number": "2",
+   "name": "Increases State's Rainy Day Fund. Legislative Constitutional Amendment.",
+   "yes_votes": 7924690,
+   "no_votes": 4998136,
+   "yes_percent": "61.3",
+   "no_percent": "38.7",
+   "outcome": "passed"
+  },
+  "3": {
+   "number": "3",
+   "name": "Provides Permanent Funding for Schools and Health Care by Extending Existing Tax on High Incomes. Initiative Constitutional Amendment.",
+   "yes_votes": 7939714,
+   "no_votes": 5102664,
+   "yes_percent": "60.9",
+   "no_percent": "39.1",
+   "outcome": "passed"
+  },
+  "4": {
+   "number": "4",
+   "name": "Repeals Prohibition Against Public Funding of Election Campaigns. Legislative Statute.",
+   "yes_votes": 6359196,
+   "no_votes": 6403191,
+   "yes_percent": "49.8",
+   "no_percent": "50.2",
+   "outcome": "failed"
+  },
+  "5": {
+   "number": "5",
+   "name": "Changes Recall Election Process for Statewide Officers. Legislative Constitutional Amendment.",
+   "yes_votes": 6515853,
+   "no_votes": 6025278,
+   "yes_percent": "52.0",
+   "no_percent": "48.0",
+   "outcome": "passed"
+  },
+  "37": {
+   "number": "37",
+   "name": "Creates Loan Program for Middle-Income Buyers of Qualified New Homes. Initiative Statute.",
+   "yes_votes": 8048229,
+   "no_votes": 4815025,
+   "yes_percent": "62.6",
+   "no_percent": "37.4",
+   "outcome": "passed"
+  },
+  "38": {
+   "number": "38",
+   "name": "Authorizes Bonds for Immunology Medical Research. Initiative Statute.",
+   "yes_votes": 6950843,
+   "no_votes": 5942625,
+   "yes_percent": "53.9",
+   "no_percent": "46.1",
+   "outcome": "passed"
+  },
+  "39": {
+   "number": "39",
+   "name": "Prohibits Citizens from Voting Unless They Present Government-Issued Identification. Initiative Constitutional Amendment.",
+   "yes_votes": 5176727,
+   "no_votes": 7943414,
+   "yes_percent": "39.5",
+   "no_percent": "60.5",
+   "outcome": "failed"
+  },
+  "40": {
+   "number": "40",
+   "name": "Imposes One-Time Tax on Certain Taxpayers. Initiative Constitutional Amendment and Statute.",
+   "yes_votes": 6303853,
+   "no_votes": 6836153,
+   "yes_percent": "48.0",
+   "no_percent": "52.0",
+   "outcome": "failed"
+  },
+  "41": {
+   "number": "41",
+   "name": "Prohibits New State Taxes That Exclude Revenues from State Spending Limit. Requires Audits for New State Special Taxes. Initiative Constitutional Amendment.",
+   "yes_votes": 5770329,
+   "no_votes": 7127228,
+   "yes_percent": "44.7",
+   "no_percent": "55.3",
+   "outcome": "failed"
+  },
+  "42": {
+   "number": "42",
+   "name": "Prohibits New State Personal Property Taxes and Certain Retroactive State Taxes. Initiative Constitutional Amendment.",
+   "yes_votes": 6661449,
+   "no_votes": 6362092,
+   "yes_percent": "51.1",
+   "no_percent": "48.9",
+   "outcome": "passed"
+  },
+  "43": {
+   "number": "43",
+   "name": "Limits Voters' Ability to Raise Revenues for Local Government Services. Legislative Constitutional Amendment.",
+   "yes_votes": 5414007,
+   "no_votes": 7393963,
+   "yes_percent": "42.3",
+   "no_percent": "57.7",
+   "outcome": "failed"
+  },
+  "44": {
+   "number": "44",
+   "name": "Requires Community Health Clinics Spend 90% of Revenue on Program Services. Initiative Statute.",
+   "yes_votes": 2300033,
+   "no_votes": 10482589,
+   "yes_percent": "18.0",
+   "no_percent": "82.0",
+   "outcome": "failed"
+  },
+  "45": {
+   "number": "45",
+   "name": "Modifies Environmental Review for Certain Projects. Initiative Statute.",
+   "yes_votes": 5545780,
+   "no_votes": 7200393,
+   "yes_percent": "43.5",
+   "no_percent": "56.5",
+   "outcome": "failed"
+  }
+ }
+}
