@@ -37,17 +37,6 @@
 {% else %}
 <h1>{{ _("Feedback") }}</h1>
 <p class="lede">{{ _("Tell us what you think of ThinkBallot.") }}</p>
-<div class="panel helped">
-  {% if helped %}<p role="status">{{ _("Thanks for telling us.") }}</p>
-  {% else %}
-  <form method="post" action="{{ lp('/feedback/helped') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <strong>{{ _("Did ThinkBallot help you?") }}</strong>
-    <button class="btn ghost" type="submit" name="answer" value="yes" data-track="feedback-helped">{{ _("Yes") }}</button>
-    <button class="btn ghost" type="submit" name="answer" value="no" data-track="feedback-helped">{{ _("No") }}</button>
-  </form>
-  {% endif %}
-</div>
 <form method="post" action="{{ lp('/feedback') }}" class="report-form panel feedback-form">
   {% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -78,5 +67,16 @@
   <button class="btn" type="submit" data-track="feedback-preview">{{ _("Send") }}</button>
   <p class="hint">{{ _("Feedback, and any email you give, is kept until we delete it and never shown on the site. Kind words you let us publish are shown without your email; once published, they can't be withdrawn.") }}</p>
 </form>
+<div class="panel helped" id="helped">
+  {% if helped %}<p role="status">{{ _("Thanks for telling us.") }}</p>
+  {% else %}
+  <form method="post" action="{{ lp('/feedback/helped') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <strong>{{ _("Did ThinkBallot help you?") }}</strong>
+    <button class="btn ghost" type="submit" name="answer" value="yes" data-track="feedback-helped">{{ _("Yes") }}</button>
+    <button class="btn ghost" type="submit" name="answer" value="no" data-track="feedback-helped">{{ _("No") }}</button>
+  </form>
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}

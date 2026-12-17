@@ -192,7 +192,7 @@ def test_helped_yes_counts_and_thanks(fresh):
     s, page, csrf = form(fresh)
     assert "Thanks for telling us." not in page.text
     r = s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "yes"}, allow_redirects=False)
-    assert r.status_code == 303 and r.headers["Location"].endswith("/feedback?helped=1")
+    assert r.status_code == 303 and r.headers["Location"].endswith("/feedback?helped=1#helped")
     assert "Thanks for telling us." in s.get(fresh + "/feedback?helped=1").text
     assert tuple(helped()) == (1, 0)
 
@@ -328,9 +328,9 @@ def test_about_survives_garbage_file(fresh, tmp_path, monkeypatch):
 
 
 PRIVACY_FEEDBACK = {
-    "": "Feedback you send is kept, with any email you give, and is never shown on the site or shared. If you send kind words and let us publish them, we may show them on this site and in material about ThinkBallot, credited only by the role and city you chose and the month, never with your email. Once published, they can't be withdrawn.",
-    "/es": "Los comentarios que envías se guardan, junto con el correo electrónico que des, y nunca se muestran en el sitio ni se comparten. Si envías palabras amables y nos permites publicarlas, podemos mostrarlas en este sitio y en material sobre ThinkBallot, con crédito solo por la función y la ciudad que elegiste y el mes, nunca con tu correo electrónico. Una vez publicadas, no se pueden retirar.",
-    "/zh": "你送出的意見會被保留，連同你提供的任何電子郵件地址，絕不會在本網站上顯示或與他人分享。如果你送出感謝的話並允許我們發布，我們可能會在本網站及 ThinkBallot 的相關資料中展示，僅註明你選擇的身分和城市以及月份，絕不附上你的電子郵件地址。一旦發布，就無法撤回。",
+    "": "Feedback you send is kept until we delete it, with any email you give, and is never shown on the site or shared. If you send kind words and let us publish them, we may show them on this site and in material about ThinkBallot, credited only by the role and city you chose and the month, never with your email. Once published, they can't be withdrawn.",
+    "/es": "Los comentarios que envías se guardan hasta que los eliminemos, junto con el correo electrónico que des, y nunca se muestran en el sitio ni se comparten. Si envías palabras amables y nos permites publicarlas, podemos mostrarlas en este sitio y en material sobre ThinkBallot, con crédito solo por la función y la ciudad que elegiste y el mes, nunca con tu correo electrónico. Una vez publicadas, no se pueden retirar.",
+    "/zh": "你送出的意見會被保留到我們刪除為止，連同你提供的任何電子郵件地址，絕不會在本網站上顯示或與他人分享。如果你送出感謝的話並允許我們發布，我們可能會在本網站及 ThinkBallot 的相關資料中展示，僅註明你選擇的身分和城市以及月份，絕不附上你的電子郵件地址。一旦發布，就無法撤回。",
 }
 
 
@@ -356,3 +356,10 @@ def test_helped_limits(fresh, monkeypatch, const):
     codes = [s.post(fresh + "/feedback/helped", data={"csrf": csrf, "answer": "yes"}, allow_redirects=False).status_code
              for _ in range(3)]
     assert codes == [303, 303, 429] and tuple(helped()) == (2, 0)
+
+
+def test_helped_panel_is_below_the_form(fresh):
+    s, page, csrf = form(fresh)
+    assert 'id="helped"' in page.text
+    assert page.text.index('action="/feedback"') < page.text.index('id="helped"')
+    assert page.text.index('action="/feedback"') < page.text.index('action="/feedback/helped"')

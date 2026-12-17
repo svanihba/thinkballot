@@ -688,7 +688,7 @@ def create_app():
         except (sqlite3.Error, OSError):
             return page_error(_("Your answer couldn't be saved. Please try again in a minute."), 503)
         analytics.log("helped", {})  # never the answer
-        return redirect(lp("/feedback") + "?helped=1", 303)
+        return redirect(lp("/feedback") + "?helped=1#helped", 303)
 
     def page_error(text, status):
         resp = app.make_response((render_template("feedback.html", f=blank_feedback(),
