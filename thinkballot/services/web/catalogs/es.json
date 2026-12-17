@@ -370,10 +370,6 @@
   "Failed": "Rechazada",
   "Certified results, from the Secretary of State's <a href='{url}' target='_blank' rel='noopener'>Statement of Vote</a>.": "Resultados certificados, de la <a href='{url}' target='_blank' rel='noopener'>Declaración del Voto</a> de la Secretaría de Estado.",
   "This election is over. The Secretary of State <a href='{url}' target='_blank' rel='noopener'>certified the results</a> on {date}.": "Esta elección terminó. La Secretaría de Estado <a href='{url}' target='_blank' rel='noopener'>certificó los resultados</a> el {date}.",
-  "What California decided on {date}": "Lo que decidió California el {date}",
-  "What California decided": "Lo que decidió California",
-  "See the measures that were on your ballot": "Consulta las medidas que estuvieron en tu boleta",
-  "See the measures": "Ver las medidas",
   "Results for local measures come from the county.": "Los resultados de las medidas locales los publica el condado."
  }
 }

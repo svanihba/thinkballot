@@ -25,11 +25,16 @@ OVER = {
     "es": "Esta elección terminó. La Secretaría de Estado certificó los resultados el 11 de diciembre de 2026.",
     "zh": "本次選舉已結束。州務卿已於2026年12月11日認證選舉結果。",
 }
-HEADING = {
-    "en": "What California decided on November 3, 2026",
-    "es": "Lo que decidió California el 3 de noviembre de 2026",
-    "zh": "加州選民在2026年11月3日的決定",
-}
+
+def hero_h1(lang):
+    """The home hero heading, as before certification (the owner's ruling: it stays in every state)."""
+    from thinkballot.services.web import i18n
+    return str(i18n.gettext(lang, "Your ballot in plain English. <em>Both sides, equally.</em>"))
+
+
+def hero_section(html):
+    start = html.index('<section class="hero">')
+    return re.sub(r'name="csrf" value="[^"]*"', 'name="csrf"', html[start:html.index("</section>", start)])
 OUTCOME = {"en": ("Passed", "Failed"), "es": ("Aprobada", "Rechazada"), "zh": ("通過", "未通過")}
 
 
@@ -98,30 +103,22 @@ def text(html):
 # ---------- home ----------
 
 @pytest.mark.parametrize("lang", ["en", "es", "zh"])
-def test_home_is_a_record_of_the_election(lang):
+def test_home_keeps_its_hero_and_adds_the_line_with_the_results(lang):
     html = landing(certified_results(), lang)
-    h1 = re.search(r"<h1>(.*?)</h1>", html, re.S).group(1)
-    assert HEADING[lang] in h1
-    assert "Both sides, equally" not in h1
-    # certified results come first, before the ZIP lookup
-    assert html.index('class="home-results"') < html.index('class="zip-form"')
-    assert "Counting continues" not in html and "precincts reporting" not in html
-    assert "Unofficial" not in html
-    assert OVER[lang] in text(html)
+    before = landing(None, lang)
+    assert hero_section(html) == hero_section(before)  # the hero exactly as before certification
+    assert hero_h1(lang) in re.search(r"<h1>(.*?)</h1>", html, re.S).group(1)
+    assert 'class="lede"' in hero_section(html) and 'class="zip-form"' in hero_section(html)
+    assert 'class="sample-form"' in hero_section(html)
+    assert "What California decided" not in html and "See the measures" not in html
+    # the line: after the hero, under the results heading, before the first result
+    line = html.index('class="notice calm election-over"')
+    assert html.index("</section>") < line  # (the hero's)
+    assert html.index('id="home-results-h"') < line < html.index('class="results results-compact"')
+    assert text(html).count(OVER[lang]) == 1
     assert f"href='{CERT_URL}'" in html
-
-
-def test_home_heading_date_comes_from_the_election_data():
-    html = render("landing.html", election=dict(ELECTION_DATA, date="2026-11-05"), count=0, sample_zip="94087",
-                  measures=[], results=certified_results(), certification=CERT, after_polls=True)
-    assert "What California decided on November 5, 2026" in html
-
-
-def test_home_zip_box_is_about_the_measures_that_were_on_your_ballot():
-    html = landing(certified_results())
-    assert 'class="zip-form"' in html
-    assert "See the measures that were on your ballot" in html
-    assert "See my ballot" not in html
+    assert "Counting continues" not in html and "precincts reporting" not in html and "Unofficial" not in html
+    assert 'id="howto-h"' not in html
 
 
 def test_home_certified_source_names_the_statement_of_vote():
@@ -294,9 +291,10 @@ def test_service_down_after_certification_still_shows_the_election_is_over(serve
     monkeypatch.setattr(results_app, "load_certified", fake_certified)  # a valid committed file
     results_down(monkeypatch)
     home = requests.get(server + prefix + "/").text
-    assert HEADING[lang] in home and OVER[lang] in text(home)
+    assert hero_h1(lang) in home and 'class="zip-form"' in home  # the hero, as always
+    assert OVER[lang] in text(home) and home.index("</section>") < home.index('class="notice calm election-over"')
     assert 'class="home-results"' not in home  # no numbers without the service
-    assert "Your ballot in plain English" not in home and 'id="howto-h"' not in home
+    assert "What California decided" not in home and 'id="howto-h"' not in home
     page = requests.get(server + prefix + "/ballot").text
     assert text(page).count(OVER[lang]) == 1
     assert 'class="progress"' not in page and "read-count" not in page

@@ -370,10 +370,6 @@
   "Failed": "未通過",
   "Certified results, from the Secretary of State's <a href='{url}' target='_blank' rel='noopener'>Statement of Vote</a>.": "認證結果，來自州務卿的<a href='{url}' target='_blank' rel='noopener'>投票結果聲明（Statement of Vote）</a>。",
   "This election is over. The Secretary of State <a href='{url}' target='_blank' rel='noopener'>certified the results</a> on {date}.": "本次選舉已結束。州務卿已於{date}<a href='{url}' target='_blank' rel='noopener'>認證選舉結果</a>。",
-  "What California decided on {date}": "加州選民在{date}的決定",
-  "What California decided": "加州選民的決定",
-  "See the measures that were on your ballot": "查看你選票上曾有的提案與議案",
-  "See the measures": "查看提案與議案",
   "Results for local measures come from the county.": "地方議案的結果由縣政府公布。"
  }
 }
